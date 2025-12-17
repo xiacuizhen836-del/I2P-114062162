@@ -1,3 +1,7 @@
+1. git add .
+2. git commit -m "message"
+3. git push
+
 # I2P(I) 2025 Final Project: Monster Go
 
 Final Project Template for National Tsing Hua University Introduction to Programming (I) 114 Fall
