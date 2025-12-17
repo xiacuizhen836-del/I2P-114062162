@@ -1,0 +1,222 @@
+{
+  "map": [
+    {
+      "path": "map.tmx",
+      "teleport": [
+        {
+          "x": 24,
+          "y": 23,
+          "destination": "gym.tmx"
+        },
+        {
+          "x": 0,
+          "y": 16,
+          "destination": "newmap.tmx"
+        },
+        {
+          "x": 0,
+          "y": 17,
+          "destination": "newmap.tmx"
+        },
+        {
+          "x": 0,
+          "y": 18,
+          "destination": "newmap.tmx"
+        }
+      ],
+      "player": {
+        "x": 23.0,
+        "y": 32.0
+      },
+      "enemy_trainers": [
+        {
+          "x": 24.0,
+          "y": 29.0,
+          "classification": "stationary",
+          "facing": "DOWN",
+          "max_tiles": 2
+        },
+        {
+          "x": 54.0,
+          "y": 16.0,
+          "classification": "stationary",
+          "facing": "UP",
+          "max_tiles": 2
+        },
+        {
+          "x": 31.0,
+          "y": 31.0,
+          "classification": "stationary",
+          "facing": "UP",
+          "max_tiles": 2
+        }
+      ],
+      "npcs": [
+        {
+          "x": 16.0,
+          "y": 31.0,
+          "facing": "UP",
+          "interaction": "shop",
+          "inventory": {
+            "monsters": [
+              {
+                "name": "Pikachu",
+                "level": 5,
+                "hp": 35,
+                "max_hp": 35,
+                "sprite_path": "menu_sprites/menusprite4.png",
+                "count": 14
+              },
+              {
+                "name": "Dragonite",
+                "level": 40,
+                "hp": 180,
+                "max_hp": 220,
+                "sprite_path": "menu_sprites/menusprite6.png",
+                "count": 1
+              },
+              {
+                "name": "Venusaur",
+                "level": 30,
+                "hp": 90,
+                "max_hp": 160,
+                "sprite_path": "menu_sprites/menusprite4.png",
+                "count": 6
+              },
+              {
+                "name": "Gengar",
+                "level": 28,
+                "hp": 110,
+                "max_hp": 140,
+                "sprite_path": "menu_sprites/menusprite5.png",
+                "count": 2
+              },
+              {
+                "name": "Blastoise",
+                "level": 32,
+                "hp": 120,
+                "max_hp": 180,
+                "sprite_path": "menu_sprites/menusprite3.png",
+                "count": 1
+              }
+            ],
+            "items": [
+              {
+                "name": "Pokeball",
+                "count": 4,
+                "sprite_path": "ingame_ui/ball.png"
+              },
+              {
+                "name": "Coins",
+                "count": 2,
+                "sprite_path": "ingame_ui/coin.png"
+              },
+              {
+                "name": "Potion",
+                "count": 4,
+                "sprite_path": "ingame_ui/potion.png"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "path": "gym.tmx",
+      "teleport": [
+        {
+          "x": 11,
+          "y": 14,
+          "destination": "map.tmx"
+        },
+        {
+          "x": 12,
+          "y": 14,
+          "destination": "map.tmx"
+        },
+        {
+          "x": 13,
+          "y": 14,
+          "destination": "map.tmx"
+        }
+      ],
+      "player": {
+        "x": 12.0,
+        "y": 14.0
+      },
+      "enemy_trainers": [],
+      "npcs": []
+    },
+    {
+      "path": "newmap.tmx",
+      "teleport": [
+        {
+          "x": 29,
+          "y": 6,
+          "destination": "map.tmx"
+        },
+        {
+          "x": 29,
+          "y": 7,
+          "destination": "map.tmx"
+        },
+        {
+          "x": 29,
+          "y": 8,
+          "destination": "map.tmx"
+        }
+      ],
+      "player": {
+        "x": 29.0,
+        "y": 7.0
+      },
+      "enemy_trainers": [],
+      "npcs": []
+    }
+  ],
+  "current_map": "map.tmx",
+  "player": {
+    "x": 25.73075945135399,
+    "y": 32.0
+  },
+  "bag": {
+    "monsters": [
+      {
+        "name": "Charizard",
+        "level": 36,
+        "hp": 150,
+        "max_hp": 200,
+        "sprite_path": "menu_sprites/menusprite2.png",
+        "count": 4
+      },
+      {
+        "name": "Blastoise",
+        "hp": 120,
+        "max_hp": 180,
+        "level": 32,
+        "sprite_path": "menu_sprites/menusprite3.png",
+        "count": 2
+      },
+      {
+        "name": "Pikachu",
+        "level": 5,
+        "hp": 35,
+        "max_hp": 35,
+        "sprite_path": "menu_sprites/menusprite4.png",
+        "count": 1
+      }
+    ],
+    "items": [
+      {
+        "name": "Coins",
+        "count": 1,
+        "sprite_path": "ingame_ui/coin.png"
+      },
+      {
+        "name": "Pokeball",
+        "count": 6,
+        "sprite_path": "ingame_ui/ball.png"
+      }
+    ]
+  }
+}
