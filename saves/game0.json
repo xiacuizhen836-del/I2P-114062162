@@ -64,22 +64,30 @@
                 "level": 5,
                 "hp": 35,
                 "max_hp": 35,
-                "sprite_path": "menu_sprites/menusprite4.png",
-                "count": 6
-              },
-              {
-                "name": "Venusaur",
-                "level": 30,
-                "hp": 90,
-                "max_hp": 160,
-                "sprite_path": "menu_sprites/menusprite4.png",
-                "count": 1
+                "sprite_path": "menu_sprites/menusprite13.png",
+                "count": 4
               },
               {
                 "name": "Dragonite",
                 "level": 40,
                 "hp": 180,
                 "max_hp": 220,
+                "sprite_path": "menu_sprites/menusprite11.png",
+                "count": 1
+              },
+              {
+                "name": "Charizard",
+                "level": 36,
+                "hp": 150,
+                "max_hp": 200,
+                "sprite_path": "menu_sprites/menusprite9.png",
+                "count": 1
+              },
+              {
+                "name": "Gengar",
+                "level": 28,
+                "hp": 110,
+                "max_hp": 140,
                 "sprite_path": "menu_sprites/menusprite6.png",
                 "count": 1
               }
@@ -94,6 +102,26 @@
                 "name": "Coins",
                 "count": 3,
                 "sprite_path": "ingame_ui/coin.png"
+              },
+              {
+                "name": "Strength Potion",
+                "count": 1,
+                "sprite_path": "ingame_ui/potion.png"
+              },
+              {
+                "name": "Defense Potion",
+                "count": 1,
+                "sprite_path": "ingame_ui/potion.png"
+              },
+              {
+                "name": "Pokeball",
+                "count": 1,
+                "sprite_path": "ingame_ui/ball.png"
+              },
+              {
+                "name": "Heal Potion",
+                "count": 1,
+                "sprite_path": "ingame_ui/potion.png"
               }
             ]
           }
@@ -155,8 +183,8 @@
   ],
   "current_map": "map.tmx",
   "player": {
-    "x": 14.420000000000003,
-    "y": 30.0
+    "x": 14.555999999999923,
+    "y": 29.362925973595424
   },
   "bag": {
     "monsters": [
@@ -165,8 +193,9 @@
         "level": 36,
         "hp": 150,
         "max_hp": 200,
-        "sprite_path": "menu_sprites/menusprite2.png",
-        "count": 4
+        "sprite_path": "menu_sprites/menusprite9.png",
+        "count": 3,
+        "element": "FIRE"
       },
       {
         "name": "Blastoise",
@@ -174,37 +203,49 @@
         "max_hp": 180,
         "level": 32,
         "sprite_path": "menu_sprites/menusprite3.png",
-        "count": 3
+        "count": 3,
+        "element": "GRASS"
       },
       {
         "name": "Pikachu",
         "level": 5,
         "hp": 35,
-        "max_hp": 35,
-        "sprite_path": "menu_sprites/menusprite4.png",
-        "count": 19
+        "max_hp": 90,
+        "sprite_path": "menu_sprites/menusprite13.png",
+        "count": 25,
+        "element": "WATER"
       },
       {
         "name": "Venusaur",
         "level": 30,
         "hp": 90,
         "max_hp": 160,
-        "sprite_path": "menu_sprites/menusprite4.png",
-        "count": 5
+        "sprite_path": "menu_sprites/menusprite16.png",
+        "count": 6,
+        "element": "GRASS"
       },
       {
         "name": "Gengar",
         "level": 28,
         "hp": 110,
         "max_hp": 140,
-        "sprite_path": "menu_sprites/menusprite5.png",
+        "sprite_path": "menu_sprites/menusprite6.png",
+        "count": 1,
+        "element": "WATER"
+      },
+      {
+        "name": "Dragonite",
+        "level": 40,
+        "hp": 180,
+        "max_hp": 220,
+        "sprite_path": "menu_sprites/menusprite11.png",
         "count": 2
       }
     ],
     "items": [
       {
         "name": "Pokeball",
-        "count": 10,
+        "count": 9,
         "sprite_path": "ingame_ui/ball.png"
       },
       {

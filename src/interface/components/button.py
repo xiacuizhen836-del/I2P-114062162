@@ -34,6 +34,8 @@ class Button(UIComponent):
         self.img_button_hover = Sprite(img_hovered_path, (width, height))
         self.img_button = self.img_button_default
         self.on_click = on_click
+        # track previous mouse button state to detect click edge
+        self._was_pressed = False
         
     @override
     def update(self, dt: float) -> None:

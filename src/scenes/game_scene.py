@@ -419,7 +419,7 @@ class GameScene(Scene):
             )
         # items
         for i, item in enumerate(bag._items_data):
-            btn_x = GameSettings.SCREEN_WIDTH // 2 + 80 + 150  # 右邊
+            btn_x = GameSettings.SCREEN_WIDTH // 2 + 80 + 190  # 右邊再往右一些
             btn_y = GameSettings.SCREEN_HEIGHT // 2 - 100 + i * 40
             def make_on_click(item=item):
                 return lambda: self._shop_item_action(item)

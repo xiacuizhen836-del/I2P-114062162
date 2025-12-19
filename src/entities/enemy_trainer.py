@@ -54,7 +54,7 @@ class EnemyTrainer(Entity):
     def update(self, dt: float) -> None:
         self._movement.update(self, dt)
         self._has_los_to_player()
-        if self.detected and input_manager.key_pressed(pygame.K_SPACE):#切換battle_scene
+        if self.detected and input_manager.key_pressed(pygame.K_RETURN):#切換battle_scene
             pass
             scene_manager.change_scene("battle")
             

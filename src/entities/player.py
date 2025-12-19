@@ -195,9 +195,9 @@ class Player(Entity):
         if self.game_manager.current_map.check_bush(player_rect):
             if not getattr(self, "_in_bush", False):
                 self._in_bush = True  # 標記
-                print("⚠ 玩家踏入草叢！按空白鍵進入捕捉場景")
-            # 檢查是否按下空白鍵
-            if input_manager.key_pressed(pg.K_SPACE):
+                print("⚠ 玩家踏入草叢！按 Enter 鍵進入捕捉場景")
+            # 檢查是否按下 Enter 鍵
+            if input_manager.key_pressed(pg.K_RETURN):
                 catch_scene = scene_manager.get_scene("catch")
                 if catch_scene is not None and hasattr(catch_scene, "reset"):
                     catch_scene.reset()
