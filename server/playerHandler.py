@@ -90,6 +90,14 @@ class PlayerHandler:
             self.players[pid] = Player(pid, 0.0, 0.0, "", "down", False, time.monotonic())
             return pid
 
+    def unregister(self, pid: int) -> bool:
+        """Remove a player from the handler"""
+        with self._lock:
+            if pid in self.players:
+                del self.players[pid]
+                return True
+            return False
+
     def update(self, pid: int, x: float, y: float, map_name: str, direction: str,
             moving: bool ) -> bool:
         with self._lock:

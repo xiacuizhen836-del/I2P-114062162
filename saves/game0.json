@@ -65,15 +65,7 @@
                 "hp": 35,
                 "max_hp": 35,
                 "sprite_path": "menu_sprites/menusprite4.png",
-                "count": 7
-              },
-              {
-                "name": "Charizard",
-                "level": 36,
-                "hp": 150,
-                "max_hp": 200,
-                "sprite_path": "menu_sprites/menusprite2.png",
-                "count": 1
+                "count": 6
               },
               {
                 "name": "Venusaur",
@@ -81,6 +73,14 @@
                 "hp": 90,
                 "max_hp": 160,
                 "sprite_path": "menu_sprites/menusprite4.png",
+                "count": 1
+              },
+              {
+                "name": "Dragonite",
+                "level": 40,
+                "hp": 180,
+                "max_hp": 220,
+                "sprite_path": "menu_sprites/menusprite6.png",
                 "count": 1
               }
             ],
@@ -92,7 +92,7 @@
               },
               {
                 "name": "Coins",
-                "count": 2,
+                "count": 3,
                 "sprite_path": "ingame_ui/coin.png"
               }
             ]
@@ -155,7 +155,7 @@
   ],
   "current_map": "map.tmx",
   "player": {
-    "x": 12.292000000000009,
+    "x": 14.420000000000003,
     "y": 30.0
   },
   "bag": {
@@ -166,7 +166,7 @@
         "hp": 150,
         "max_hp": 200,
         "sprite_path": "menu_sprites/menusprite2.png",
-        "count": 3
+        "count": 4
       },
       {
         "name": "Blastoise",
@@ -182,7 +182,7 @@
         "hp": 35,
         "max_hp": 35,
         "sprite_path": "menu_sprites/menusprite4.png",
-        "count": 17
+        "count": 19
       },
       {
         "name": "Venusaur",
@@ -199,22 +199,9 @@
         "max_hp": 140,
         "sprite_path": "menu_sprites/menusprite5.png",
         "count": 2
-      },
-      {
-        "name": "Dragonite",
-        "level": 40,
-        "hp": 180,
-        "max_hp": 220,
-        "sprite_path": "menu_sprites/menusprite6.png",
-        "count": 1
       }
     ],
     "items": [
-      {
-        "name": "Coins",
-        "count": 1,
-        "sprite_path": "ingame_ui/coin.png"
-      },
       {
         "name": "Pokeball",
         "count": 10,

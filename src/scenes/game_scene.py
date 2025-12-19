@@ -15,16 +15,34 @@ from src.sprites import Sprite
 from typing import override
 from src.sprites.animation import Animation
 from src.interface.components.checkbox_slider import Checkbox, Slider
-
+from src.interface.components.chat_overlay import ChatOverlay
 
 class GameScene(Scene):
+
     game_manager: GameManager
     online_manager: OnlineManager | None
     online_animations: dict
     setting_button: Button   #######提示用
-    
+    _dt: float  # Store dt for use in draw method
+    _chat_overlay: ChatOverlay | None
+    _chat_bubbles: dict
+    _last_chat_id_seen: int
+
+    def _toggle_chat_overlay(self):
+        if self._chat_overlay:
+            if self._chat_overlay.is_open:
+                self._chat_overlay.close()
+                # 清空聊天內容
+                if hasattr(self.online_manager, '_chat_messages'):
+                    with self.online_manager._lock:
+                        self.online_manager._chat_messages.clear()
+            else:
+                self._chat_overlay.open()
+
+
     def __init__(self):
         super().__init__()
+        self._dt = 0.0  # Initialize dt
         # navigation overlay 專用按鈕
         self.to_gym_button = Button(
             "UI/UI_Flat_IconArrow01b.png",
@@ -50,6 +68,7 @@ class GameScene(Scene):
             Logger.error("Failed to load game manager")
             exit(1)
         self.game_manager = manager
+
         
         # Online Manager
         # if GameSettings.IS_ONLINE:
@@ -59,8 +78,41 @@ class GameScene(Scene):
         # Online Manager
         if GameSettings.IS_ONLINE and self.game_manager.player:
             self.online_manager = OnlineManager()
+            # 清空舊聊天紀錄
+            if hasattr(self.online_manager, '_chat_messages'):
+                with self.online_manager._lock:
+                    self.online_manager._chat_messages.clear()
+                    if hasattr(self.online_manager, '_last_chat_id'):
+                        self.online_manager._last_chat_id = 0
+            # Create ChatOverlay UI and wire to OnlineManager chat API
+            self._chat_overlay = ChatOverlay(
+                send_callback=self._send_chat_message if hasattr(self, '_send_chat_message') else None,
+                get_messages=self._get_recent_chat_messages if hasattr(self, '_get_recent_chat_messages') else None,
+            )
+            # Set online_manager on game_manager so Player can access it
+            self.game_manager.online_manager = self.online_manager
+            # 將 player_id 設給本地 player 物件，讓自己能看到自己的泡泡
+            def set_player_id_when_ready():
+                import threading
+                def wait_and_set():
+                    while self.online_manager.player_id == -1:
+                        time.sleep(0.05)
+                    if hasattr(self.game_manager.player, 'player_id'):
+                        self.game_manager.player.player_id = self.online_manager.player_id
+                    else:
+                        setattr(self.game_manager.player, 'player_id', self.online_manager.player_id)
+                threading.Thread(target=wait_and_set, daemon=True).start()
+            set_player_id_when_ready()
+            # Chat bubble state: map player_id -> (text, expire_timestamp)
+            self._chat_bubbles = {}
+            self._last_chat_id_seen = 0
         else:
             self.online_manager = None
+            self.game_manager.online_manager = None
+            self._chat_overlay = None
+            self._chat_bubbles = {}
+            self._last_chat_id_seen = 0
+
 
         from src.sprites.animation import Animation
         self.online_animations = {}
@@ -217,6 +269,28 @@ class GameScene(Scene):
             40, 40,
             self._close_navigation_overlay
         )
+        
+    # --- Chat helpers: send/get chat via OnlineManager ---
+    def _send_chat_message(self, text: str) -> bool:
+        """Send chat message using OnlineManager; returns True on queued send. Bubble will show when server echoes message."""
+        if self.online_manager:
+            try:
+                return self.online_manager.send_chat(text)
+            except Exception:
+                return False
+        return False
+
+    def _get_recent_chat_messages(self, limit: int = 50) -> list:
+        """Return recent chat messages from OnlineManager, but suppress if flagged."""
+        if self.online_manager:
+            try:
+                # 若 suppression flag 為 True，回傳空列表
+                if hasattr(self.online_manager, '_suppress_next_chat_update') and self.online_manager._suppress_next_chat_update:
+                    return []
+                return self.online_manager.get_recent_chat(limit)
+            except Exception:
+                return []
+        return []
 
     def _open_shop_overlay(self):
         Logger.info("Open shop overlay")
@@ -390,6 +464,8 @@ class GameScene(Scene):
         
     @override
     def update(self, dt: float):
+        # Store dt for use in draw method
+        self._dt = dt
         # Check if there is assigned next scene
         self.game_manager.try_switch_map()
         self.setting_button.update(dt)   #setting_button 更新按鈕
@@ -412,6 +488,42 @@ class GameScene(Scene):
         # Update player and other data(dt)
         if self.game_manager.player:
             self.game_manager.player.update(dt)
+
+         # if self._chat_overlay:
+        #     if _____.key_pressed(...):
+        #         self._chat_overlay.____
+        #     self._chat_overlay.update(____)
+        # Update chat bubbles from recent messages
+
+        # This part's for the chatting feature, we've made it for you.
+        # if self.online_manager:
+        #     try:
+        #         msgs = self.online_manager.get_recent_chat(50)
+        #         max_id = self._last_chat_id_seen
+        #         now = time.monotonic()
+        #         for m in msgs:
+        #             mid = int(m.get("id", 0))
+        #             if mid <= self._last_chat_id_seen:
+        #                 continue
+        #             sender = int(m.get("from", -1))
+        #             text = str(m.get("text", ""))
+        #             if sender >= 0 and text:
+        #                 self._chat_bubbles[sender] = (text, now + 5.0)
+        #             if mid > max_id:
+        #                 max_id = mid
+        #         self._last_chat_id_seen = max_id
+        #     except Exception:
+        #         pass
+        #   if self.game_manager.player is not None and self.online_manager is not None:
+        #     _ = self.online_manager.update(
+        #         self.game_manager.player.position.x, 
+        #         self.game_manager.player.position.y,
+        #         self.game_manager.current_map.path_name
+        #     )
+
+
+
+
         for enemy in self.game_manager.current_enemy_trainers:
             enemy.update(dt)
         for npc in self.game_manager.current_npcs:
@@ -444,8 +556,14 @@ class GameScene(Scene):
         self.game_manager.bag.update(dt)
         
         if self.game_manager.player is not None and self.online_manager is not None:
-            # 已由 Player.update() 處理線上同步，這裡不需重複呼叫
-            pass
+            # 線上同步：將本地玩家位置、地圖、移動狀態、方向傳給 OnlineManager
+            self.online_manager.update(
+                self.game_manager.player.position.x,
+                self.game_manager.player.position.y,
+                self.game_manager.current_map.path_name,
+                self.game_manager.player.is_moving if hasattr(self.game_manager.player, 'is_moving') else True,
+                self.game_manager.player.direction.name.lower() if hasattr(self.game_manager.player, 'direction') else "down"
+            )
 
 
     def _open_overlay(self):       #控制 setting overlay（彈出視窗）是否顯示
@@ -512,10 +630,17 @@ class GameScene(Scene):
                     anim.set_direction(direction)
                     anim.set_moving(moving)
                     anim.rect.topleft = (pos.x - camera.x, pos.y - camera.y)
-                    anim.update(dt)
+                    anim.update(self._dt)
                     anim.draw(scene_surf)
-                        
-               
+                    anim.update(self._dt)
+                    anim.draw(scene_surf)
+                # end for online players
+
+            # Draw chat bubbles above online players (world-space)
+            try:
+                self._draw_chat_bubbles(scene_surf, camera)
+            except Exception:
+                pass
             # --- 畫本地玩家 ---
             player.draw(scene_surf, camera)
             for enemy in self.game_manager.current_enemy_trainers:
@@ -525,6 +650,13 @@ class GameScene(Scene):
             scaled = pg.transform.smoothscale(scene_surf, (GameSettings.SCREEN_WIDTH, GameSettings.SCREEN_HEIGHT))
             screen.blit(scaled, (0, 0))
 
+            # Draw chat overlay on top of world (if present)
+            if getattr(self, '_chat_overlay', None):
+                try:
+                    self._chat_overlay.draw(screen)
+                except Exception:
+                    pass
+
             #迷你地圖
             self.game_manager.current_map.draw_minimap(screen,self.game_manager.player.position)
             
@@ -532,6 +664,12 @@ class GameScene(Scene):
         else:
             camera = PositionCamera(0, 0)
             self.game_manager.current_map.draw(screen, camera)
+            # Draw chat overlay even when not using scaled scene
+            if getattr(self, '_chat_overlay', None):
+                try:
+                    self._chat_overlay.draw(screen)
+                except Exception:
+                    pass
 
       
         # 畫按鈕
@@ -578,6 +716,104 @@ class GameScene(Scene):
             self.backpack_back_button.y = overlay_y -10
 
             self.backpack_back_button.draw(screen)
+        
+        # if self.online_manager and self.game_manager.player:
+        #     list_online = self.online_manager.get_list_players()
+        #     for player in list_online:
+        #         if player["map"] == self.game_manager.current_map.path_name:
+        #             cam = self.game_manager.player.camera
+        #             pos = cam.transform_position_as_position(Position(player["x"], player["y"]))
+        #             self.sprite_online.update_pos(pos)
+        #             self.sprite_online.draw(screen)
+         # try:
+            #     self._draw_chat_bubbles(...)
+            # except Exception:
+            #     pass
+    #def _draw_chat_bubbles(self, screen: pg.Surface, camera: PositionCamera) -> None:
+        
+        # if not self.online_manager:
+        #     return
+        # REMOVE EXPIRED BUBBLES
+        # now = time.monotonic()
+        # expired = [pid for pid, (_, ts) in self._chat_bubbles.items() if ts <= now]
+        # for pid in expired:
+        #     self._chat_bubbles.____(..., ...)
+        # if not self._chat_bubbles:
+        #     return
+
+        # DRAW LOCAL PLAYER'S BUBBLE
+        # local_pid = self.____
+        # if self.game_manager.player and local_pid in self._chat_bubbles:
+        #     text, _ = self._chat_bubbles[...]
+        #     self._draw_bubble_for_pos(..., ..., ..., ..., ...)
+
+        # DRAW OTHER PLAYERS' BUBBLES
+        # for pid, (text, _) in self._chat_bubbles.items():
+        #     if pid == local_pid:
+        #         continue
+        #     pos_xy = self._online_last_pos.____(..., ...)
+        #     if not pos_xy:
+        #         continue
+        #     px, py = pos_xy
+        #     self._draw_bubble_for_pos(..., ..., ..., ..., ...)
+
+        pass
+        """
+        DRAWING CHAT BUBBLES:
+        - When a player sends a chat message, the message should briefly appear above
+        that player's character in the world, similar to speech bubbles in RPGs.
+        - Each bubble should last only a few seconds before fading or disappearing.
+        - Only players currently visible on the map should show bubbles.
+
+         What you need to think about:
+            ------------------------------
+            1. **Which players currently have messages?**
+            You will have a small structure mapping player IDs to the text they sent
+            and the time the bubble should disappear.
+
+            2. **How do you know where to place the bubble?**
+            The bubble belongs above the player's *current position in the world*.
+            The game already tracks each player’s world-space location.
+            Convert that into screen-space and draw the bubble there.
+
+            3. **How should bubbles look?**
+            You decide. The visual style is up to you:
+            - A rounded rectangle, or a simple box.
+            - Optional border.
+            - A small triangle pointing toward the character's head.
+            - Enough padding around the text so it looks readable.
+
+            4. **How do bubbles disappear?**
+            Compare the current time to the stored expiration timestamp.
+            Remove any bubbles that have expired.
+
+            5. **In what order should bubbles be drawn?**
+            Draw them *after* world objects but *before* UI overlays.
+
+        Reminder:
+        - For the local player, you can use the self.game_manager.player.position to get the player's position
+        - For other players, maybe you can find some way to store other player's last position?
+        - For each player with a message, maybe you can call a helper to actually draw a single bubble?
+        """
+
+    #def _draw_chat_bubble_for_pos(self, screen: pg.Surface, camera: PositionCamera, world_pos: Position, text: str, font: pg.font.Font):
+        
+        """
+        Steps:
+            ------------------
+            1. Convert a player’s world position into a location on the screen.
+            (Use the camera system provided by the game engine.)
+
+            . Decide where "above the player" is.
+            Typically a little above the sprite’s head.
+
+            3. Measure the rendered text to determine bubble size.
+            Add padding around the text.
+            """
+
+
+
+            
 
         if self.show_shop_button:
             self.shop_button.draw(screen)
@@ -850,6 +1086,45 @@ class GameScene(Scene):
         # Update player and other data(dt)
         if self.game_manager.player:
             self.game_manager.player.update(dt)
+
+        # --- Chat: toggle overlay with spacebar, update, and poll messages only if open ---
+        if self._chat_overlay:
+            keys = pg.key.get_pressed()
+            if keys[pg.K_SPACE]:
+                if not hasattr(self, '_space_last') or not self._space_last:
+                    self._toggle_chat_overlay()
+                self._space_last = True
+            else:
+                self._space_last = False
+
+            if self._chat_overlay.is_open:
+                try:
+                    self._chat_overlay.update(dt)
+                except Exception:
+                    pass
+                # Poll recent chat messages and convert into bubbles
+                try:
+                    msgs = self._get_recent_chat_messages(50)
+                    max_id = getattr(self, '_last_chat_id_seen', 0)
+                    now = time.monotonic()
+                    online_ids = [p.get('id') for p in self.online_manager.get_list_players()] if self.online_manager else []
+                    for m in msgs:
+                        mid = int(m.get('id', 0))
+                        if mid <= max_id:
+                            continue
+                        sender = int(m.get('from', -1))
+                        text = str(m.get('text', ''))
+                        # Debug: log sender and online ids
+                        Logger.info(f"[DEBUG] Chat msg from id={sender}, online_ids={online_ids}, local_player_id={getattr(self.game_manager.player, 'player_id', None)}")
+                        if sender >= 0 and text:
+                            # show bubble for 5 seconds
+                            self._chat_bubbles[sender] = (text, now + 5.0)
+                        if mid > max_id:
+                            max_id = mid
+                    self._last_chat_id_seen = max_id
+                except Exception:
+                    pass
+
         for enemy in self.game_manager.current_enemy_trainers:
             enemy.update(dt)
         for npc in self.game_manager.current_npcs:
@@ -890,6 +1165,42 @@ class GameScene(Scene):
 
     def _close_navigation_overlay(self):
         self.navigation_overlay_active = False
+
+    def _draw_chat_bubbles(self, surf: pg.Surface, camera: PositionCamera) -> None:
+        """Draws brief speech bubbles above players who recently chatted. Expects surf to be a world-space surface (same coords as camera)."""
+        if not getattr(self, '_chat_bubbles', None):
+            return
+        font = pg.font.SysFont(None, 20)
+        now = time.monotonic()
+        # 建立 id->pos 對照表，包含本地玩家與所有線上玩家
+        id2pos = {}
+        if self.game_manager.player and hasattr(self.game_manager.player, 'player_id'):
+            id2pos[self.game_manager.player.player_id] = self.game_manager.player.position
+        if self.online_manager:
+            for p in self.online_manager.get_list_players():
+                pid = p.get('id')
+                if pid is not None:
+                    id2pos[pid] = Position(p.get('x', 0), p.get('y', 0))
+        # 畫所有有泡泡的玩家
+        for pid, (text, expire_ts) in list(self._chat_bubbles.items()):
+            if not text or expire_ts <= now:
+                continue
+            pos = id2pos.get(pid)
+            if pos is None:
+                continue
+            # screen-space coordinates on the world surface
+            sx = int(pos.x - camera.x)
+            sy = int(pos.y - camera.y) - 32
+            text_surf = font.render(text, True, (0,0,0))
+            padding = 6
+            w, h = text_surf.get_size()
+            rect = pg.Rect(sx - w//2 - padding, sy - h - padding, w + padding*2, h + padding*2)
+            pg.draw.rect(surf, (255,255,255), rect, border_radius=6)
+            pg.draw.rect(surf, (0,0,0), rect, 2, border_radius=6)
+            tri = [(sx, sy + 4), (sx-8, sy+14), (sx+8, sy+14)]
+            pg.draw.polygon(surf, (255,255,255), tri)
+            pg.draw.polygon(surf, (0,0,0), tri, 2)
+            surf.blit(text_surf, (rect.x + padding, rect.y + padding))
 
 
 #這個元件負責顯示在每個物品右側，並處理點擊事件。

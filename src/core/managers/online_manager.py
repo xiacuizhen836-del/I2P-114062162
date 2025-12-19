@@ -18,6 +18,11 @@ from typing import Any
 
 
 class OnlineManager:
+    def clear_chat_history(self):
+        with self._lock:
+            self._chat_messages.clear()
+            self._last_chat_id = 0
+            self._suppress_next_chat_update = True
     list_players: list[dict]
     player_id: int
     # WebSocket state
@@ -56,6 +61,10 @@ class OnlineManager:
         self._chat_out_queue = queue.Queue(maxsize=50)
         self._chat_messages = deque(maxlen=200)
         self._last_chat_id = 0
+        # When a client registers, the server may send historical chat messages.
+        # We suppress the first incoming 'chat_update' batch so the client
+        # does not display messages from previous sessions.
+        self._suppress_next_chat_update = False
 
         Logger.info("OnlineManager initialized")
 
@@ -70,16 +79,11 @@ class OnlineManager:
         with self._lock:
             return list(self.list_players)
 
-    def update(self, x: float, y: float, map_name: str, moving: bool = False) -> bool:
+    def update(self, x: float, y: float, map_name: str, moving: bool = False, direction: str = "down") -> bool:
         """Queue position update (with dir / moving)."""
         if self.player_id == -1:
             return False
         try:
-            direction = None
-            if hasattr(self, 'game_manager') and hasattr(self.game_manager, 'player'):
-                direction = getattr(self.game_manager.player, 'direction', None)
-                if direction is not None:
-                    direction = direction.name.lower()
             self._update_queue.put_nowait({
                 "x": x,
                 "y": y,
@@ -106,6 +110,8 @@ class OnlineManager:
 
     def stop(self) -> None:
         self._stop_event.set()
+        # 清空聊天內容與 id 並重設 suppression flag
+        self.clear_chat_history()
         if self._ws_loop and self._ws_loop.is_running():
             # Schedule stop in the event loop
             asyncio.run_coroutine_threadsafe(self._close_ws(), self._ws_loop)
@@ -186,6 +192,8 @@ class OnlineManager:
             if msg_type == "registered":
                 self.player_id = int(data.get("id", -1))
                 Logger.info(f"OnlineManager registered with id={self.player_id}")
+                # Always clear chat history and set suppression on registration
+                self.clear_chat_history()
 
             elif msg_type == "players_update":
                 players_data = data.get("players", {})
@@ -206,12 +214,28 @@ class OnlineManager:
 
             elif msg_type == "chat_update":
                 messages = data.get("messages", [])
+                # If this is the first chat update after registration, treat
+                # the batch as historical and skip adding them to local history
+                # while advancing _last_chat_id to the batch maximum.
                 with self._lock:
-                    for m in messages:
-                        self._chat_messages.append(m)
-                        mid = int(m.get("id", self._last_chat_id))
-                        if mid > self._last_chat_id:
-                            self._last_chat_id = mid
+                    if getattr(self, '_suppress_next_chat_update', False):
+                        max_id = self._last_chat_id
+                        for m in messages:
+                            try:
+                                mid = int(m.get('id', max_id))
+                            except Exception:
+                                mid = max_id
+                            if mid > max_id:
+                                max_id = mid
+                        self._last_chat_id = max_id
+                        # turn off suppression so future chat updates are processed
+                        self._suppress_next_chat_update = False
+                    else:
+                        for m in messages:
+                            self._chat_messages.append(m)
+                            mid = int(m.get("id", self._last_chat_id))
+                            if mid > self._last_chat_id:
+                                self._last_chat_id = mid
 
             elif msg_type == "error":
                 Logger.warning(f"Server error: {data.get('message', 'unknown')}")

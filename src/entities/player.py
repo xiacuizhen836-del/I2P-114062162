@@ -75,7 +75,13 @@ class Player(Entity):
 
         # --- Online sync: send moving state ---
         if hasattr(self, 'game_manager') and hasattr(self.game_manager, 'online_manager') and self.game_manager.online_manager:
-            self.game_manager.online_manager.update(self.position.x, self.position.y, self.game_manager.current_map.path_name, moving)
+            self.game_manager.online_manager.update(
+                self.position.x, 
+                self.position.y, 
+                self.game_manager.current_map.path_name, 
+                moving,
+                self.direction.name.lower()
+            )
 
         # 如果同時按上下左右，需要做歸一化，避免斜角速度變快
         length = math.hypot(dis.x, dis.y)
