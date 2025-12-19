@@ -70,17 +70,22 @@ class OnlineManager:
         with self._lock:
             return list(self.list_players)
 
-    def update(self, x: float, y: float, map_name: str) -> bool:
-        """Queue position update (no dir / moving)."""
+    def update(self, x: float, y: float, map_name: str, moving: bool = False) -> bool:
+        """Queue position update (with dir / moving)."""
         if self.player_id == -1:
             return False
         try:
-            # HINT: This part might be helpful for direction change
-            # Maybe you can add other parameters?
+            direction = None
+            if hasattr(self, 'game_manager') and hasattr(self.game_manager, 'player'):
+                direction = getattr(self.game_manager.player, 'direction', None)
+                if direction is not None:
+                    direction = direction.name.lower()
             self._update_queue.put_nowait({
                 "x": x,
                 "y": y,
                 "map": map_name,
+                "direction": direction,
+                "moving": moving,
             })
             return True
         except queue.Full:
@@ -189,14 +194,13 @@ class OnlineManager:
                     for pid_str, player_data in players_data.items():
                         pid = int(pid_str)
                         if pid != self.player_id:
-
-                            # HINT: This part might be helpful for direction change
-                            # Maybe you can add other parameters?
                             filtered.append({
                                 "id": pid,
                                 "x": float(player_data.get("x", 0)),
                                 "y": float(player_data.get("y", 0)),
                                 "map": str(player_data.get("map", "")),
+                                "direction": player_data.get("direction", "down"),
+                                "moving": player_data.get("moving", False),
                             })
                     self.list_players = filtered
 
@@ -243,6 +247,8 @@ class OnlineManager:
                             "x": latest_update.get("x"),
                             "y": latest_update.get("y"),
                             "map": latest_update.get("map"),
+                            "direction": latest_update.get("direction"),
+                            "moving": latest_update.get("moving"),
                         }
                         await websocket.send(json.dumps(message))
                         last_update = now

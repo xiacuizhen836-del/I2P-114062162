@@ -15,6 +15,8 @@ class Map:
     _surface: pg.Surface
     _collision_map: list[pg.Rect]
     _bush_map: list[pg.Rect]     #######bush
+    MINIMAP_SCALE = 0.08  # 迷你地圖縮放比例
+    MINIMAP_OFFSET = (10, 10)  # 左上角位置
 
     def __init__(self, path: str, tp: list[Teleport], spawn: Position):
         self.path_name = path
@@ -35,6 +37,15 @@ class Map:
         self._bush_map = self._create_bush_map()   #######bush
         self._can_teleport = True
 
+        mini_w = int(self._surface.get_width() * self.MINIMAP_SCALE)
+        mini_h = int(self._surface.get_height() * self.MINIMAP_SCALE)
+
+        self._minimap_surface = pg.transform.smoothscale(
+            self._surface,
+            (mini_w, mini_h)
+        )
+
+    
 
     def update(self, dt: float):
         return
@@ -154,7 +165,41 @@ class Map:
                             GameSettings.TILE_SIZE
                         ))
         return rects
+    
+    def draw_minimap(self, screen: pg.Surface, player_pos: Position):
+        x, y = self.MINIMAP_OFFSET
 
+        # 背景框
+        bg = pg.Surface(
+            (self._minimap_surface.get_width() + 6,
+            self._minimap_surface.get_height() + 6)
+        )
+        bg.fill((30, 30, 30))
+        screen.blit(bg, (x - 3, y - 3))
+
+        # 地圖
+        screen.blit(self._minimap_surface, (x, y))
+
+        # 玩家點
+        px = int(player_pos.x * self.MINIMAP_SCALE)
+        py = int(player_pos.y * self.MINIMAP_SCALE)
+
+        pg.draw.circle(
+            screen,
+            (255, 0, 0),
+            (x + px, y + py),
+            3
+        )
+
+        # 邊框
+        pg.draw.rect(
+            screen,
+            (255, 255, 255),
+            (x, y,
+            self._minimap_surface.get_width(),
+            self._minimap_surface.get_height()),
+            2
+    )
 
     @classmethod
     def from_dict(cls, data: dict) -> "Map":

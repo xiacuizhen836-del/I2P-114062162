@@ -65,14 +65,14 @@
                 "hp": 35,
                 "max_hp": 35,
                 "sprite_path": "menu_sprites/menusprite4.png",
-                "count": 14
+                "count": 7
               },
               {
-                "name": "Dragonite",
-                "level": 40,
-                "hp": 180,
-                "max_hp": 220,
-                "sprite_path": "menu_sprites/menusprite6.png",
+                "name": "Charizard",
+                "level": 36,
+                "hp": 150,
+                "max_hp": 200,
+                "sprite_path": "menu_sprites/menusprite2.png",
                 "count": 1
               },
               {
@@ -81,40 +81,19 @@
                 "hp": 90,
                 "max_hp": 160,
                 "sprite_path": "menu_sprites/menusprite4.png",
-                "count": 6
-              },
-              {
-                "name": "Gengar",
-                "level": 28,
-                "hp": 110,
-                "max_hp": 140,
-                "sprite_path": "menu_sprites/menusprite5.png",
-                "count": 2
-              },
-              {
-                "name": "Blastoise",
-                "level": 32,
-                "hp": 120,
-                "max_hp": 180,
-                "sprite_path": "menu_sprites/menusprite3.png",
                 "count": 1
               }
             ],
             "items": [
               {
-                "name": "Pokeball",
-                "count": 4,
-                "sprite_path": "ingame_ui/ball.png"
+                "name": "Potion",
+                "count": 1,
+                "sprite_path": "ingame_ui/potion.png"
               },
               {
                 "name": "Coins",
                 "count": 2,
                 "sprite_path": "ingame_ui/coin.png"
-              },
-              {
-                "name": "Potion",
-                "count": 4,
-                "sprite_path": "ingame_ui/potion.png"
               }
             ]
           }
@@ -176,8 +155,8 @@
   ],
   "current_map": "map.tmx",
   "player": {
-    "x": 25.73075945135399,
-    "y": 32.0
+    "x": 12.292000000000009,
+    "y": 30.0
   },
   "bag": {
     "monsters": [
@@ -187,7 +166,7 @@
         "hp": 150,
         "max_hp": 200,
         "sprite_path": "menu_sprites/menusprite2.png",
-        "count": 4
+        "count": 3
       },
       {
         "name": "Blastoise",
@@ -195,7 +174,7 @@
         "max_hp": 180,
         "level": 32,
         "sprite_path": "menu_sprites/menusprite3.png",
-        "count": 2
+        "count": 3
       },
       {
         "name": "Pikachu",
@@ -203,6 +182,30 @@
         "hp": 35,
         "max_hp": 35,
         "sprite_path": "menu_sprites/menusprite4.png",
+        "count": 17
+      },
+      {
+        "name": "Venusaur",
+        "level": 30,
+        "hp": 90,
+        "max_hp": 160,
+        "sprite_path": "menu_sprites/menusprite4.png",
+        "count": 5
+      },
+      {
+        "name": "Gengar",
+        "level": 28,
+        "hp": 110,
+        "max_hp": 140,
+        "sprite_path": "menu_sprites/menusprite5.png",
+        "count": 2
+      },
+      {
+        "name": "Dragonite",
+        "level": 40,
+        "hp": 180,
+        "max_hp": 220,
+        "sprite_path": "menu_sprites/menusprite6.png",
         "count": 1
       }
     ],
@@ -214,8 +217,13 @@
       },
       {
         "name": "Pokeball",
-        "count": 6,
+        "count": 10,
         "sprite_path": "ingame_ui/ball.png"
+      },
+      {
+        "name": "Potion",
+        "count": 3,
+        "sprite_path": "ingame_ui/potion.png"
       }
     ]
   }

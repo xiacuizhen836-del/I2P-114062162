@@ -27,13 +27,7 @@ class Entity:
     def update(self, dt: float) -> None:
         self.animation.update_pos(self.position)
         #self.animation.update(dt)
-        self.animation.set_direction(self.direction.value)#明確告訴動畫方向
-        # 只有在移動時才更新動畫
-        if moving:
-            self.animation.update(dt)
-        else:
-            # 停在第一幀（idle）
-            self.animation.reset_frame()
+       
         
     def draw(self, screen: pg.Surface, camera: PositionCamera) -> None:
         self.animation.draw(screen, camera)

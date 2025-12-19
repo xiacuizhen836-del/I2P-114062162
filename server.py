@@ -129,11 +129,12 @@ async def handle_client(websocket: Any):
                     x = float(data.get("x", 0))
                     y = float(data.get("y", 0))
                     map_name = str(data.get("map", ""))
-                    
+                    direction = str(data.get("direction", "down"))
+                    moving = bool(data.get("moving", False))
                     # Use the server-assigned player_id, not client-provided
                     # HINT: This part might be helpful for direction change
                     # Maybe you can add other parameters? 
-                    PLAYER_HANDLER.update(player_id, x, y, map_name)
+                    PLAYER_HANDLER.update(player_id, x, y, map_name, direction, moving)
                     
                 elif msg_type == "chat_send":
                     # Send chat message - use server-assigned ID

@@ -70,6 +70,12 @@ class Player(Entity):
             new_direction = Direction.DOWN
             moving = True
         self.direction = new_direction #真的「更新方向」
+        # Update animation direction
+        self.animation.switch(self.direction.name.lower())
+
+        # --- Online sync: send moving state ---
+        if hasattr(self, 'game_manager') and hasattr(self.game_manager, 'online_manager') and self.game_manager.online_manager:
+            self.game_manager.online_manager.update(self.position.x, self.position.y, self.game_manager.current_map.path_name, moving)
 
         # 如果同時按上下左右，需要做歸一化，避免斜角速度變快
         length = math.hypot(dis.x, dis.y)
@@ -124,8 +130,6 @@ class Player(Entity):
             tile_y = int(self.position.y // GameSettings.TILE_SIZE)
 
            
-
-
             # map 到newmap
             if self.game_manager.current_map_key == "map.tmx" and dest == "newmap.tmx":
             # 多點傳送
@@ -194,13 +198,7 @@ class Player(Entity):
                 scene_manager.change_scene("catch")
         else:
             self._in_bush = False    #######  草叢
-
-        if moving:
-            self.animation.play()
-        else:
-            self.animation.stop()
-            self.animation.set_moving(moving)#果你的 Animation 沒有 play / stop，那就用這
-
+  
     @override
     def draw(self, screen: pg.Surface,camera : PositionCamera) -> None:
         super().draw(screen, camera)

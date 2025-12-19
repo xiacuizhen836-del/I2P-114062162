@@ -1,6 +1,7 @@
 1. git add .
 2. git commit -m "message"
 3. git push
+https://www.hackerrank.com/domains/c
 
 # I2P(I) 2025 Final Project: Monster Go
 

@@ -6,6 +6,15 @@ from typing import Dict, Optional
 
 TIMEOUT_TIME = 60.0
 CHECK_INTERVAL_TIME = 10.0
+"""
+TODO:
+In this file, you'll probably need to add more parameters for the direction change of other players.
+We recommend you not change any part unless there is a 'HINT' above it.
+"""
+
+# HINT: This class is used to store player information. Since you'll probably need to deal with direction, etc.
+# You can add other parameters if you need to.
+
 
 @dataclass
 class Player:
@@ -13,14 +22,18 @@ class Player:
     x: float
     y: float
     map: str
+    direction: str
+    moving: bool
     last_update: float
 
-    def update(self, x: float, y: float, map: str) -> None:
-        if x != self.x or y != self.y or map != self.map:
+    def update(self, x: float, y: float, map: str, direction: str, moving: bool) -> None:
+        if x != self.x or y != self.y or map != self.map or direction != self.direction or moving != self.moving:
             self.last_update = time.monotonic()
         self.x = x
         self.y = y
         self.map = map
+        self.direction = direction
+        self.moving = moving
 
     def is_inactive(self) -> bool:
         now = time.monotonic()
@@ -72,26 +85,35 @@ class PlayerHandler:
         with self._lock:
             pid = self._next_id
             self._next_id += 1
-            self.players[pid] = Player(pid, 0.0, 0.0, "", time.monotonic())
+            # HINT: This part might be helpful for direction change
+            # Maybe you can add other parameters? 
+            self.players[pid] = Player(pid, 0.0, 0.0, "", "down", False, time.monotonic())
             return pid
 
-    def update(self, pid: int, x: float, y: float, map_name: str) -> bool:
+    def update(self, pid: int, x: float, y: float, map_name: str, direction: str,
+            moving: bool ) -> bool:
         with self._lock:
             p = self.players.get(pid)
             if not p:
                 return False
             else:
-                p.update(float(x), float(y), str(map_name))
+                # HINT: This part might be helpful for direction change
+                # Maybe you can add other parameters? 
+                p.update(float(x), float(y), str(map_name), str(direction), bool(moving))
                 return True
-
+    
     def list_players(self) -> dict:
         with self._lock:
             player_list = {}
             for p in self.players.values():
+                # HINT: This part might be helpful for direction change
+                # Maybe you can add other parameters? 
                 player_list[p.id] = {
                     "id": p.id,
                     "x": p.x,
                     "y": p.y,
-                    "map": p.map
+                    "map": p.map,
+                    "direction": p.direction,
+                    "moving": p.moving
                 }
             return player_list

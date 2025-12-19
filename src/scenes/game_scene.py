@@ -13,94 +13,32 @@ from src.utils import Logger, PositionCamera, GameSettings, Position
 from src.core.services import sound_manager, scene_manager, input_manager  #######匯入
 from src.sprites import Sprite
 from typing import override
-
-
-
-class Checkbox:
-    def __init__(self, x, y, label, checked=False, callback=None):
-        self.x = x
-        self.y = y
-        self.size = 30
-        self.label = label
-        self.checked = checked
-        self.callback = callback
-        self.font = pg.font.SysFont(None, 24)
-        self._was_pressed = False  # 記錄上一幀是否按下滑鼠
-
-    def update(self, dt):
-        mouse_pressed = pg.mouse.get_pressed()[0]  # 左鍵
-        mouse_pos = pg.mouse.get_pos()
-        rect = pg.Rect(self.x, self.y, self.size, self.size)
-
-        # 只有從未按下到按下才觸發（模擬 click）
-        if mouse_pressed and not self._was_pressed and rect.collidepoint(mouse_pos):
-            self.checked = not self.checked
-            if self.callback:
-                self.callback(self.checked)
-
-        self._was_pressed = mouse_pressed  # 更新上一幀狀態
-
-
-
-    def draw(self, screen):
-        if "Sound" in self.label and sound_manager.current_bgm:
-            color = (0, 200, 0) if sound_manager.current_bgm.get_volume() > 0 else (200, 0, 0)
-        else:
-            color = (0, 200, 0) if self.checked else (200, 0, 0)
-        pg.draw.rect(screen, color, (self.x, self.y, self.size, self.size))
-        text_surf = self.font.render(self.label, True, (0, 0, 0))
-        screen.blit(text_surf, (self.x + self.size + 5, self.y))
-
-
-class Slider:
-    def __init__(self, x, y, width, min_val=0, max_val=100, initial_val=100, callback=None):
-        self.x = x
-        self.y = y
-        self.width = width
-        self.height = 20
-        self.min_val = min_val
-        self.max_val = max_val
-        self.value = initial_val
-        self.callback = callback
-        self._was_pressed = False  # 上一幀滑鼠是否按下
-
-    def update(self, dt):
-        mouse_pressed = pg.mouse.get_pressed()[0]  # 左鍵
-        mouse_pos = pg.mouse.get_pos()
-        rect = pg.Rect(self.x, self.y, self.width, self.height)
-
-        # 如果滑鼠按下並且在 slider 範圍內
-        if mouse_pressed and rect.collidepoint(mouse_pos):
-            # 計算 slider value
-            relative_x = max(0, min(self.width, mouse_pos[0] - self.x))
-            self.value = int(relative_x / self.width * (self.max_val - self.min_val) + self.min_val)
-            if self.callback:
-                self.callback(self.value)
-
-        self._was_pressed = mouse_pressed
-
-    def draw(self, screen):
-        # 畫底線
-        pg.draw.rect(screen, (150, 150, 150), (self.x, self.y + self.height//2 - 2, self.width, 4))
-        # 畫滑塊
-        knob_x = self.x + (self.value - self.min_val) / (self.max_val - self.min_val) * self.width
-        pg.draw.circle(screen, (0, 200, 0), (int(knob_x), self.y + self.height//2), 10)
-        # 顯示數值
-        font = pg.font.SysFont(None, 24)
-        text_surf = font.render(f"{self.value}", True, (0, 0, 0))
-        screen.blit(text_surf, (self.x + self.width + 10, self.y))
+from src.sprites.animation import Animation
+from src.interface.components.checkbox_slider import Checkbox, Slider
 
 
 class GameScene(Scene):
     game_manager: GameManager
     online_manager: OnlineManager | None
-    sprite_online: Sprite
+    online_animations: dict
     setting_button: Button   #######提示用
     
     def __init__(self):
         super().__init__()
-       
-         #Shop Overlay 狀態 
+        # navigation overlay 專用按鈕
+        self.to_gym_button = Button(
+            "UI/UI_Flat_IconArrow01b.png",
+            "UI/UI_Flat_IconArrow01a.png",
+            0, 0, 48, 48,  # 位置稍後在 draw 設定
+            lambda: self._on_navigation_target("gym")
+        )
+        self.to_shop_button = Button(
+            "UI/UI_Flat_IconArrow01b.png",
+            "UI/UI_Flat_IconArrow01a.png",
+            0, 0, 48, 48,
+            lambda: self._on_navigation_target("shop")
+        )
+        #Shop Overlay 狀態 
         self.shop_overlay_active = False
 
         self.backpack_frame = pg.image.load(
@@ -114,11 +52,18 @@ class GameScene(Scene):
         self.game_manager = manager
         
         # Online Manager
-        if GameSettings.IS_ONLINE:
+        # if GameSettings.IS_ONLINE:
+        #     self.online_manager = OnlineManager()
+        # else:
+        #     self.online_manager = None
+        # Online Manager
+        if GameSettings.IS_ONLINE and self.game_manager.player:
             self.online_manager = OnlineManager()
         else:
             self.online_manager = None
-        self.sprite_online = Sprite("ingame_ui/options1.png", (GameSettings.TILE_SIZE, GameSettings.TILE_SIZE))
+
+        from src.sprites.animation import Animation
+        self.online_animations = {}
         
         # 右上角 Setting Button
         self.setting_button = Button(     ##########
@@ -142,12 +87,22 @@ class GameScene(Scene):
         self.shop_button = Button(
             "UI/button_shop.png",          # 普通圖
             "UI/button_shop_hover.png",    # hover 圖
-            GameSettings.SCREEN_WIDTH - 180, 20, # X（比 backpack 再左一點）
+            GameSettings.SCREEN_WIDTH - 240, 20, # X（比 backpack 再左一點）
             50,50,
             self._open_shop_overlay
         )
         self.show_shop_button = False
         self.current_shop_npc = None
+
+        self.navigation_button = Button(
+            "UI/UI_Flat_Button02a_4.png",
+            "UI/UI_Flat_Button02a_1.png",
+            GameSettings.SCREEN_WIDTH - 180, 20,
+            50, 50,
+            lambda: self._open_navigation_overlay()
+        )
+
+
 
         self.shop_close_button = Button(
             "UI/button_x.png",
@@ -248,6 +203,21 @@ class GameScene(Scene):
         self.shop_item_buttons = []   #管理 shop 物品按鈕
         self.shop_mode = "buy"  # "buy" or "sell"
 
+        # 導航相關
+        self.navigation_overlay_active = False
+        self.navigation_target = None  # 目標位置
+        self.path_to_target = []  # 路徑點
+        self.path_index = 0  # 當前路徑點索引
+
+        self.navigation_close_button = Button(
+            "UI/button_x.png",
+            "UI/button_x_hover.png",
+            (GameSettings.SCREEN_WIDTH + 600) // 2 - 50,  # overlay_x + overlay_w - 50
+            (GameSettings.SCREEN_HEIGHT - 350) // 2 - 1, # overlay_y - 10
+            40, 40,
+            self._close_navigation_overlay
+        )
+
     def _open_shop_overlay(self):
         Logger.info("Open shop overlay")
         self.shop_overlay_active = True
@@ -257,6 +227,7 @@ class GameScene(Scene):
     def _close_shop_overlay(self):
         self.shop_overlay_active = False
         self.shop_buttons_initialized = False
+
     def _open_backpack_overlay(self):  ##
         self.backpack_overlay_active = True
 
@@ -330,13 +301,13 @@ class GameScene(Scene):
             Logger.info(f"Bought monster {monster['name']} Lv{monster['level']}!")
 
     def _sell_item(self):
-    #玩家賣物品給 NPC"""
+        #玩家賣物品給 NPC"""
         if not self.current_shop_npc:
             return
         npc_bag = self.current_shop_npc.inventory
         player_bag = self.game_manager.bag
 
-    # 假設賣第一個玩家物品（你可以改成選擇界面）
+        # 假設賣第一個玩家物品（你可以改成選擇界面）
         if player_bag._items_data:
             item = player_bag._items_data[0]
             count = 1  # 每次賣 1 個
@@ -421,21 +392,24 @@ class GameScene(Scene):
     def update(self, dt: float):
         # Check if there is assigned next scene
         self.game_manager.try_switch_map()
-        self.setting_button.update(dt)   ####setting_button 更新按鈕
+        self.setting_button.update(dt)   #setting_button 更新按鈕
 
-        if self.overlay_active:    ######## overlay 開啟時返回按鈕才會生效。
-            self.back_button.update(dt)  #########  
+        if self.overlay_active:    #overlay 開啟時返回按鈕才會生效。
+            self.back_button.update(dt)    
             self.chk_sound.update(dt)     
             self.volume_slider.update(dt) 
-            self.save_button.update(dt)   # <-- 更新 save 按鈕
-            self.load_button.update(dt)   # <-- 更新 load 按鈕
+            self.save_button.update(dt)   # 更新 save 按鈕
+            self.load_button.update(dt)   # 更新 load 按鈕
         
         self.backpack_button.update(dt)  
         if self.backpack_overlay_active:  ##backpack_button更新按鈕
             self.backpack_back_button.update(dt)
-    
 
-        # Update player and other data
+        self.navigation_button.update(dt)
+        if self.navigation_overlay_active:
+            self.navigation_close_button.update(dt)
+
+        # Update player and other data(dt)
         if self.game_manager.player:
             self.game_manager.player.update(dt)
         for enemy in self.game_manager.current_enemy_trainers:
@@ -470,11 +444,8 @@ class GameScene(Scene):
         self.game_manager.bag.update(dt)
         
         if self.game_manager.player is not None and self.online_manager is not None:
-            _ = self.online_manager.update(
-                self.game_manager.player.position.x, 
-                self.game_manager.player.position.y,
-                self.game_manager.current_map.path_name
-            )
+            # 已由 Player.update() 處理線上同步，這裡不需重複呼叫
+            pass
 
 
     def _open_overlay(self):       #控制 setting overlay（彈出視窗）是否顯示
@@ -486,7 +457,7 @@ class GameScene(Scene):
 
     @override
     def draw(self, screen: pg.Surface):  
-        font = pg.font.SysFont(None, 24)  # ← 在這裡定義 font     
+        font = pg.font.SysFont(None, 24)  # 在這裡定義 font     
         if self.game_manager.player:
             '''
             [TODO HACKATHON 3]
@@ -517,8 +488,35 @@ class GameScene(Scene):
 
             for npc in self.game_manager.current_npcs:
                 npc.draw(scene_surf, camera)
+            # --- 畫線上玩家 ---
+            if self.online_manager:
+                list_online = self.online_manager.get_list_players()
+                
+                for op in list_online:
+                    if op["map"] != self.game_manager.current_map.path_name:
+                        continue
 
+                    pid = op["id"]
+                    direction = op.get("direction", "down")
+                    moving = op.get("moving", False)
+                    pos = Position(op["x"], op["y"])
 
+                    if pid not in self.online_animations:
+                        self.online_animations[pid] = Animation(
+                            "character/ow1.png",
+                            ["down", "left", "right", "up"],
+                            4,
+                            (GameSettings.TILE_SIZE, GameSettings.TILE_SIZE)
+                        )
+                    anim = self.online_animations[pid]
+                    anim.set_direction(direction)
+                    anim.set_moving(moving)
+                    anim.rect.topleft = (pos.x - camera.x, pos.y - camera.y)
+                    anim.update(dt)
+                    anim.draw(scene_surf)
+                        
+               
+            # --- 畫本地玩家 ---
             player.draw(scene_surf, camera)
             for enemy in self.game_manager.current_enemy_trainers:
                 enemy.draw(scene_surf, camera)
@@ -526,19 +524,14 @@ class GameScene(Scene):
             # 縮放回實際螢幕（玩家會在畫面中心，視野變寬）
             scaled = pg.transform.smoothscale(scene_surf, (GameSettings.SCREEN_WIDTH, GameSettings.SCREEN_HEIGHT))
             screen.blit(scaled, (0, 0))
+
+            #迷你地圖
+            self.game_manager.current_map.draw_minimap(screen,self.game_manager.player.position)
+            
+            
         else:
             camera = PositionCamera(0, 0)
             self.game_manager.current_map.draw(screen, camera)
-
-        
-        if self.online_manager and self.game_manager.player:
-            list_online = self.online_manager.get_list_players()
-            for player in list_online:
-                if player["map"] == self.game_manager.current_map.path_name:
-                    cam = self.game_manager.player.camera
-                    pos = cam.transform_position_as_position(Position(player["x"], player["y"]))
-                    self.sprite_online.update_pos(pos)
-                    self.sprite_online.draw(screen)
 
       
         # 畫按鈕
@@ -633,18 +626,6 @@ class GameScene(Scene):
             self.buy_button.draw(screen)
             self.sell_button.draw(screen)
            
-            # #畫 overlay 視窗...
-            # bag = self.current_shop_npc.inventory if self.shop_mode == "buy" else self.game_manager.bag
-            # items = bag._items_data
-            # start_x = GameSettings.SCREEN_WIDTH // 2 - 180
-            # start_y = GameSettings.SCREEN_HEIGHT // 2 - 150
-            # font = pg.font.SysFont(None, 24)
-            # for i, item in enumerate(items):
-            #     text = f"{item['name']} x{item['count']}"
-            #     screen.blit(font.render(text, True, (0,0,0)), (start_x, start_y + i*50))
-            #     self.shop_item_buttons[i].draw(screen)
-          
-            
             # 畫文字按鈕
             font = pg.font.SysFont(None, 28)
             buy_text = font.render("BUY", True, (0, 0, 0))
@@ -694,6 +675,223 @@ class GameScene(Scene):
             for btn in self.shop_item_buttons:
                 btn.draw(screen)
           
+        self.navigation_button.draw(screen)
+
+        if hasattr(self, 'navigation_overlay_active') and self.navigation_overlay_active:
+            # 畫半透明黑色背景
+            mask = pg.Surface((GameSettings.SCREEN_WIDTH, GameSettings.SCREEN_HEIGHT), pg.SRCALPHA)
+            mask.fill((0, 0, 0, 128))
+            screen.blit(mask, (0, 0))
+            # 畫中間的灰色視窗
+            overlay_w, overlay_h = 600, 350
+            overlay_x = (GameSettings.SCREEN_WIDTH - overlay_w) // 2
+            overlay_y = (GameSettings.SCREEN_HEIGHT - overlay_h) // 2
+            nav_rect = pg.Rect(overlay_x, overlay_y, overlay_w, overlay_h)
+            pg.draw.rect(screen, (200, 200, 200), nav_rect)
+            pg.draw.rect(screen, (255, 255, 255), nav_rect, 4)
+            # 顯示地圖名稱列表
+            font = pg.font.SysFont(None, 36)
+            # gym
+            gym_y = overlay_y + 80
+            gym_text = font.render("gym", True, (0, 0, 0))
+            gym_text_rect = gym_text.get_rect(midleft=(overlay_x + 120, gym_y))
+            # 設定按鈕位置在 gym 左側
+            self.to_gym_button.hitbox.x = overlay_x + 50
+            self.to_gym_button.hitbox.y = gym_y - 24
+            self.to_gym_button.update(0)
+            self.to_gym_button.draw(screen)
+            screen.blit(gym_text, gym_text_rect)
+            # shop
+            shop_y = overlay_y + 140
+            shop_text = font.render("shop", True, (0, 0, 0))
+            shop_text_rect = shop_text.get_rect(midleft=(overlay_x + 120, shop_y))
+            self.to_shop_button.hitbox.x = overlay_x + 50
+            self.to_shop_button.hitbox.y = shop_y - 24
+            self.to_shop_button.update(0)
+            self.to_shop_button.draw(screen)
+            screen.blit(shop_text, shop_text_rect)
+            # 畫關閉按鈕
+            self.navigation_close_button.x = overlay_x + overlay_w - 50
+            self.navigation_close_button.y = overlay_y - 10
+            self.navigation_close_button.draw(screen)
+
+    def _on_navigation_target(self, map_name):
+        Logger.info(f"導航到 {map_name}")
+        self.navigation_target = map_name
+        self.navigation_overlay_active = False
+        # 根據地圖名稱取得目標座標（設為傳送點旁的可行走格子）
+        target_pos = None
+        map_obj = self.game_manager.current_map
+        tile_size = GameSettings.TILE_SIZE
+        def find_adjacent_walkable(tp_pos):
+            cx, cy = int(tp_pos.x // tile_size), int(tp_pos.y // tile_size)
+            for dx, dy in [(-1,0),(1,0),(0,-1),(0,1)]:
+                nx, ny = cx+dx, cy+dy
+                rect = pg.Rect(nx*tile_size, ny*tile_size, tile_size, tile_size)
+                if not map_obj.check_collision(rect):
+                    return Position(nx*tile_size, ny*tile_size)
+            return None
+        if map_name == "gym":
+            for tp in map_obj.teleporters:
+                if tp.destination == "gym.tmx":
+                    target_pos = find_adjacent_walkable(tp.pos)
+                    break
+        elif map_name == "shop":
+            # 找到第一個有 interaction=="shop" 的 NPC，導航到他前面
+            npc_target = None
+            for npc in self.game_manager.current_npcs:
+                if getattr(npc, "interaction", None) == "shop":
+                    npc_target = npc
+                    break
+            if npc_target:
+                # 目標設為 NPC 上方一格（前面）
+                cx, cy = int(npc_target.position.x // tile_size), int(npc_target.position.y // tile_size)
+                nx, ny = cx, cy - 1
+                rect = pg.Rect(nx*tile_size, ny*tile_size, tile_size, tile_size)
+                if not map_obj.check_collision(rect):
+                    target_pos = Position(nx*tile_size, ny*tile_size)
+        if target_pos:
+            path = self._bfs_find_path(self.game_manager.player.position, target_pos)
+            if path:
+                self.path_to_target = path
+                self.path_index = 0
+            else:
+                Logger.error(f"找不到從玩家到 {map_name} 的路徑")
+        else:
+            Logger.error(f"找不到 {map_name} 的目標點")
+
+    def _bfs_find_path(self, start_pos, end_pos):
+        # BFS 尋路，回傳格子座標路徑
+        from collections import deque
+        tile_size = GameSettings.TILE_SIZE
+        map_obj = self.game_manager.current_map
+        start = (int(start_pos.x // tile_size), int(start_pos.y // tile_size))
+        end = (int(end_pos.x // tile_size), int(end_pos.y // tile_size))
+        queue = deque([start])
+        visited = {start: None}
+        dirs = [(-1,0),(1,0),(0,-1),(0,1)]
+        while queue:
+            cur = queue.popleft()
+            if cur == end:
+                break
+            for dx,dy in dirs:
+                nx, ny = cur[0]+dx, cur[1]+dy
+                if (nx,ny) in visited:
+                    continue
+                rect = pg.Rect(nx*tile_size, ny*tile_size, tile_size, tile_size)
+                if not map_obj.check_collision(rect):
+                    visited[(nx,ny)] = cur
+                    queue.append((nx,ny))
+        # 回溯路徑
+        path = []
+        cur = end
+        while cur in visited and cur != start:
+            path.append(cur)
+            cur = visited[cur]
+        path.reverse()
+        # 轉回 pixel 座標
+        return [Position(x*tile_size, y*tile_size) for x,y in path]
+
+
+    @override
+    def update(self, dt: float):
+        # 自動移動玩家（如果有路徑）
+        if self.path_to_target and self.path_index < len(self.path_to_target):
+            player = self.game_manager.player
+            target = self.path_to_target[self.path_index]
+            dx = target.x - player.position.x
+            dy = target.y - player.position.y
+            dist = (dx**2 + dy**2) ** 0.5
+            speed = player.speed * dt
+            # 自動切換方向
+            from src.utils.definition import Direction
+            if abs(dx) > abs(dy):
+                if dx > 0:
+                    player.direction = Direction.RIGHT
+                else:
+                    player.direction = Direction.LEFT
+            else:
+                if dy > 0:
+                    player.direction = Direction.DOWN
+                else:
+                    player.direction = Direction.UP
+            # 更新動畫
+            if hasattr(player, 'animation'):
+                player.animation.switch(player.direction.name.lower())
+            if dist < speed:
+                player.position.x = target.x
+                player.position.y = target.y
+                self.path_index += 1
+            else:
+                if abs(dx) > abs(dy):
+                    player.position.x += speed if dx > 0 else -speed
+                else:
+                    player.position.y += speed if dy > 0 else -speed
+        # 原本 update 流程
+        # Check if there is assigned next scene
+        self.game_manager.try_switch_map()
+        self.setting_button.update(dt)   #setting_button 更新按鈕
+
+        if self.overlay_active:    #overlay 開啟時返回按鈕才會生效。
+            self.back_button.update(dt)    
+            self.chk_sound.update(dt)     
+            self.volume_slider.update(dt) 
+            self.save_button.update(dt)   # 更新 save 按鈕
+            self.load_button.update(dt)   # 更新 load 按鈕
+        
+        self.backpack_button.update(dt)  
+        if self.backpack_overlay_active:  ##backpack_button更新按鈕
+            self.backpack_back_button.update(dt)
+
+        self.navigation_button.update(dt)
+        if self.navigation_overlay_active:
+            self.navigation_close_button.update(dt)
+
+        # Update player and other data(dt)
+        if self.game_manager.player:
+            self.game_manager.player.update(dt)
+        for enemy in self.game_manager.current_enemy_trainers:
+            enemy.update(dt)
+        for npc in self.game_manager.current_npcs:
+            npc.update(dt)
+
+        # 判斷「要不要顯示 shop_button」 
+        self.show_shop_button = False
+        self.current_shop_npc = None
+
+        for npc in self.game_manager.current_npcs:
+            if (
+                hasattr(npc, "player_in_range")
+                and npc.player_in_range
+                and getattr(npc, "interaction", None) == "shop"
+            ):
+                self.show_shop_button = True
+                self.current_shop_npc = npc
+                break
+
+        if self.show_shop_button:
+            self.shop_button.update(dt)
+            
+        if self.shop_overlay_active:
+            self.shop_close_button.update(dt)
+            self.buy_button.update(dt)
+            self.sell_button.update(dt)
+            for btn in self.shop_item_buttons:
+                btn.update(dt)
+
+        self.game_manager.bag.update(dt)
+        
+        if self.game_manager.player is not None and self.online_manager is not None:
+            # 已由 Player.update() 處理線上同步，這裡不需重複呼叫
+            pass
+            
+    def _open_navigation_overlay(self):
+        self.navigation_overlay_active = True
+
+    def _close_navigation_overlay(self):
+        self.navigation_overlay_active = False
+
+
 #這個元件負責顯示在每個物品右側，並處理點擊事件。
 class ShopItemButton:  
     def __init__(self, x, y, width, height, on_click):

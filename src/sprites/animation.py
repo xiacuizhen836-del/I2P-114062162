@@ -12,6 +12,15 @@ class Animation(Sprite):
     accumulator: float  # time elapsed
     loop: float         # maximum time 
     n_keyframes: int    # number of keyframes
+
+    def set_direction(self, direction: str):
+        # direction: 'down', 'left', 'right', 'up'
+        self.switch(direction)
+
+    def set_moving(self, moving: bool):
+        self._moving = moving
+        if not moving:
+            self.reset_frame()
     
     def __init__(
         self, image_path: str,
