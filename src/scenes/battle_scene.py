@@ -95,6 +95,9 @@ class BattleScene(Scene):
         self._attack_buff_multiplier: float = 1.0
         # 防禦力加成（例如 Defense Potion 使用後 1.5，等效傷害除以 1.5）
         self._defense_buff_multiplier: float = 1.0
+        # Heal Potion 本場最多可用次數
+        self._heal_potion_used: int = 0
+        self._heal_potion_max_use: int = 3
 
         # 初始化戰鬥狀態
         self.reset()   #######
@@ -110,6 +113,7 @@ class BattleScene(Scene):
         self.item_heal_value = 30
         self._attack_buff_multiplier = 1.0
         self._defense_buff_multiplier = 1.0
+        self._heal_potion_used = 0
         self.action_in_progress = False
         self.enemy_attack_timer = 0    ####
         # clear battled monsters and overlay button lists at the start of each battle
@@ -119,9 +123,12 @@ class BattleScene(Scene):
         self._selected_item_for_use = None
         # default enemy pool if none provided earlier
         default_pool = [
-            {"name": "Wild Rattler", "level": 1, "hp": 50, "max_hp": 50, "sprite_path": "sprites/sprite3.png", "element": Element.ROCK},
-            {"name": "Wild Crawler", "level": 2, "hp": 70, "max_hp": 70, "sprite_path": "sprites/sprite5.png", "element": Element.GRASS},
-            {"name": "Wild Ember", "level": 3, "hp": 90, "max_hp": 90, "sprite_path": "sprites/sprite7.png", "element": Element.FIRE},
+            {"name": "Wild Rattler", "level": 20, "hp": 130, "max_hp": 100, "sprite_path": "sprites/sprite1.png", "element": Element.GRASS},
+            {"name": "Wild Crawler", "level": 15, "hp": 140, "max_hp": 120, "sprite_path": "sprites/sprite5.png", "element": Element.FIRE},
+            {"name": "Wild Pikachu", "level": 22, "hp": 130, "max_hp": 200, "sprite_path": "sprites/sprite6.png", "element": Element.WATER},
+            {"name": "Wild Raticate", "level": 35, "hp": 100, "max_hp": 150, "sprite_path": "sprites/sprite4.png", "element": Element.FIRE},
+            {"name": "Wild Oddish", "level": 10, "hp": 160, "max_hp": 220, "sprite_path": "sprites/sprite3.png", "element": Element.GRASS},
+            {"name": "Wild Ember", "level": 8, "hp": 120, "max_hp": 180, "sprite_path": "sprites/sprite2.png", "element": Element.WATER},
         ]
 
         # try loading enemy_pool from save file if provided
@@ -272,9 +279,25 @@ class BattleScene(Scene):
             self._build_item_overlay_buttons()
             return
 
-        # Heal Potion：等待選擇要治療的怪物
+        # Heal Potion：等待選擇要治療的怪物，並檢查次數與背包數量
         if name == "Heal Potion":
-            self._selected_item_for_use = item
+            # 取得背包數量
+            try:
+                gs = self.scene_manager.get_scene("game")
+                bag = getattr(gs, 'game_manager', None).bag if gs and getattr(gs, 'game_manager', None) else None
+            except Exception:
+                bag = None
+            count = 0
+            if bag is not None:
+                for it in getattr(bag, '_items_data', []):
+                    if it.get('name') == 'Heal Potion':
+                        count = it.get('count', 0)
+                        break
+            # 檢查次數與數量
+            if self._heal_potion_used >= self._heal_potion_max_use or count <= 0:
+                self._selected_item_for_use = None
+            else:
+                self._selected_item_for_use = item
         else:
             self._selected_item_for_use = None
 
@@ -283,10 +306,55 @@ class BattleScene(Scene):
         if not self._selected_item_for_use:
             return
 
+        # 只處理 Heal Potion，且次數與數量都要足夠
+        if self._selected_item_for_use.get('name') == 'Heal Potion':
+            if self._heal_potion_used >= self._heal_potion_max_use:
+                self._selected_item_for_use = None
+                self._build_item_overlay_buttons()
+                return
+            # 取得背包數量
+            try:
+                gs = self.scene_manager.get_scene("game")
+                bag = getattr(gs, 'game_manager', None).bag if gs and getattr(gs, 'game_manager', None) else None
+            except Exception:
+                bag = None
+            count = 0
+            if bag is not None:
+                for it in getattr(bag, '_items_data', []):
+                    if it.get('name') == 'Heal Potion':
+                        count = it.get('count', 0)
+                        break
+            if count <= 0:
+                self._selected_item_for_use = None
+                self._build_item_overlay_buttons()
+                return
+            # 目前設計：Heal Potion，每次 +30 HP（使用 BattleScene.item_heal_value）
+            heal_amount = getattr(self, 'item_heal_value', 30)
+            cur_hp = int(monster.get('hp', 0))
+            max_hp = int(monster.get('max_hp', cur_hp))
+            if cur_hp <= 0 or cur_hp >= max_hp:
+                # 不處理已死亡或已滿血
+                return
+            new_hp = min(cur_hp + heal_amount, max_hp)
+            monster['hp'] = new_hp
+            # 如果這隻是目前上場的怪，順便更新 HUD
+            if getattr(self, 'active_monster', None):
+                am = self.active_monster
+                if am.get('name') == monster.get('name') and am.get('level') == monster.get('level'):
+                    am['hp'] = new_hp
+                    self.player_hp = new_hp
+            # 從背包扣除道具數量
+            if bag is not None:
+                bag.remove_item('Heal Potion', 1)
+            # 增加本場使用次數
+            self._heal_potion_used += 1
+            # 使用一次後清除選擇並重建按鈕／讓數量更新
+            self._selected_item_for_use = None
+            self._build_item_overlay_buttons()
+            return
+        # 其他道具照舊
         # 目前設計：Heal Potion，每次 +30 HP（使用 BattleScene.item_heal_value）
         heal_amount = getattr(self, 'item_heal_value', 30)
-
-        # 對戰鬥中的 monster 複本加血
         cur_hp = int(monster.get('hp', 0))
         max_hp = int(monster.get('max_hp', cur_hp))
         if cur_hp <= 0 or cur_hp >= max_hp:
@@ -294,15 +362,11 @@ class BattleScene(Scene):
             return
         new_hp = min(cur_hp + heal_amount, max_hp)
         monster['hp'] = new_hp
-
-        # 如果這隻是目前上場的怪，順便更新 HUD
         if getattr(self, 'active_monster', None):
             am = self.active_monster
             if am.get('name') == monster.get('name') and am.get('level') == monster.get('level'):
                 am['hp'] = new_hp
                 self.player_hp = new_hp
-
-        # 從背包扣除道具數量
         try:
             gs = self.scene_manager.get_scene("game")
             bag = getattr(gs, 'game_manager', None).bag if gs and getattr(gs, 'game_manager', None) else None
@@ -312,8 +376,6 @@ class BattleScene(Scene):
             item_name = self._selected_item_for_use.get('name')
             if item_name:
                 bag.remove_item(item_name, 1)
-
-        # 使用一次後清除選擇並重建按鈕／讓數量更新
         self._selected_item_for_use = None
         self._build_item_overlay_buttons()
 
@@ -330,10 +392,55 @@ class BattleScene(Scene):
         self.enemy_hp -= dmg
         print(f"Enemy HP: {self.enemy_hp} (dmg {dmg})")
 
+    
+        new_hp = self.player_hp  # 先取得攻擊前的 hp
+
+        # 目前 player_hp 只在敵人攻擊時減少
+        if self.active_monster:
+            # 1. 先同步 battled_monsters
+            for bm in self.battled_monsters:
+                if bm.get('name') == self.active_monster.get('name') and int(bm.get('level', 1)) == int(self.active_monster.get('level', 1)):
+                    bm['hp'] = new_hp
+                    bm['max_hp'] = bm.get('max_hp', new_hp)
+                    self.active_monster['hp'] = new_hp
+                    self.active_monster['max_hp'] = bm.get('max_hp', new_hp)
+                    break
+            # 2. 再同步 bag 裡的怪獸
+            try:
+                gs = self.scene_manager.get_scene("game")
+                bag = getattr(gs, 'game_manager', None).bag if gs and getattr(gs, 'game_manager', None) else None
+            except Exception:
+                bag = None
+            if bag:
+                for m in getattr(bag, '_monsters_data', []):
+                    if m.get('name') == self.active_monster.get('name') and int(m.get('level', 1)) == int(self.active_monster.get('level', 1)):
+                        m['hp'] = new_hp
+                        m['max_hp'] = m.get('max_hp', new_hp)
+                        break
+
         if self.enemy_hp <= 0:
             print("Enemy defeated!")
             self.next_enemy()
+            # 攻擊結束後重建 monster overlay 按鈕，確保 SWITCH 內容即時刷新
+            if self.monster_overlay_active:
+                try:
+                    gs = self.scene_manager.get_scene("game")
+                    bag = getattr(gs, 'game_manager', None).bag if gs and getattr(gs, 'game_manager', None) else None
+                except Exception:
+                    bag = None
+                mons = getattr(bag, '_monsters_data', []) if bag else []
+                self._create_monster_buttons(mons)
             return
+
+        # 攻擊結束後重建 monster overlay 按鈕，確保 SWITCH 內容即時刷新
+        if self.monster_overlay_active:
+            try:
+                gs = self.scene_manager.get_scene("game")
+                bag = getattr(gs, 'game_manager', None).bag if gs and getattr(gs, 'game_manager', None) else None
+            except Exception:
+                bag = None
+            mons = getattr(bag, '_monsters_data', []) if bag else []
+            self._create_monster_buttons(mons)
 
         self.start_enemy_turn()
 
@@ -563,9 +670,25 @@ class BattleScene(Scene):
 
     def _close_battle_scene(self):
         self.result_overlay_active = False
+        result = self.result
         self.result = None
         self.result_button = None
+        # 切換回主場景
         self.scene_manager.change_scene('game')
+        # 取得主場景，觸發花/雪效果
+        game_scene = self.scene_manager.get_scene('game')
+        if game_scene:
+            if result == 'win':
+                if hasattr(game_scene, 'start_flower_effect'):
+                    game_scene.start_flower_effect()
+                else:
+                    # fallback: 設定一個 flag
+                    game_scene._falling_flower = True
+            elif result == 'lose':
+                if hasattr(game_scene, 'start_snow_effect'):
+                    game_scene.start_snow_effect()
+                else:
+                    game_scene._falling_snow = True
 
     @override
     def update(self, dt: float):
@@ -748,9 +871,9 @@ class BattleScene(Scene):
                         screen.blit(img, (start_x, iy))
                     except Exception:
                         pg.draw.rect(screen, (200, 0, 0), (start_x, iy, 36, 36))
-                    # draw text
-                    # 顯示成 "Heal Potion 3" 這種格式
-                    txt = f"{item.get('name','?')}  {item.get('count',1)}"
+                    # 顯示名稱與數量
+                    count = item.get('count', 0)
+                    txt = f"{item.get('name','?')} ×{count}"
                     screen.blit(item_font.render(txt, True, (0, 0, 0)), (start_x + 48, iy + 12))
 
                 # On the right side of the items, list monsters that have fought in this battle
@@ -772,8 +895,13 @@ class BattleScene(Scene):
                     # draw monster text next to image, including element and HP
                     name = m.get('name', '?')
                     level = m.get('level', 1)
-                    hp = m.get('hp', 0)
-                    max_hp = m.get('max_hp', hp)
+                    # 若是active_monster，顯示最新hp
+                    if self.active_monster and name == self.active_monster.get('name') and int(level) == int(self.active_monster.get('level', 1)):
+                        hp = self.player_hp
+                        max_hp = m.get('max_hp', hp)
+                    else:
+                        hp = m.get('hp', 0)
+                        max_hp = m.get('max_hp', hp)
                     elem_val = m.get('element', None)
                     if isinstance(elem_val, Element):
                         e_name = elem_val.name.title()

@@ -18,6 +18,83 @@ from src.interface.components.checkbox_slider import Checkbox, Slider
 from src.interface.components.chat_overlay import ChatOverlay
 
 class GameScene(Scene):
+    # 花瓣/雪花動畫資料
+    _flower_particles: list = None
+    _snow_particles: list = None
+
+    def _init_flower_particles(self):
+        import random
+        self._flower_particles = []
+        for _ in range(30):
+            x = random.randint(0, GameSettings.SCREEN_WIDTH)
+            y = random.randint(-100, GameSettings.SCREEN_HEIGHT)
+            speed = random.uniform(0.5, 1.5)
+            drift = random.uniform(-0.5, 0.5)
+            self._flower_particles.append({'x': x, 'y': y, 'speed': speed, 'drift': drift})
+
+    def _init_snow_particles(self):
+        import random
+        self._snow_particles = []
+        for _ in range(30):
+            x = random.randint(0, GameSettings.SCREEN_WIDTH)
+            y = random.randint(-100, GameSettings.SCREEN_HEIGHT)
+            speed = random.uniform(0.5, 1.2)
+            drift = random.uniform(-0.3, 0.3)
+            self._snow_particles.append({'x': x, 'y': y, 'speed': speed, 'drift': drift})
+
+    def _draw_flower_effect(self, screen: pg.Surface):
+        import random
+        if self._flower_particles is None:
+            self._init_flower_particles()
+        for p in self._flower_particles:
+            p['y'] += p['speed']
+            p['x'] += p['drift']
+            if p['y'] > GameSettings.SCREEN_HEIGHT:
+                p['y'] = random.randint(-40, -10)
+                p['x'] = random.randint(0, GameSettings.SCREEN_WIDTH)
+            pg.draw.ellipse(screen, (255, 192, 203), (int(p['x']), int(p['y']), 16, 8))
+
+    def _draw_snow_effect(self, screen: pg.Surface):
+        import random
+        if self._snow_particles is None:
+            self._init_snow_particles()
+        for p in self._snow_particles:
+            p['y'] += p['speed']
+            p['x'] += p['drift']
+            if p['y'] > GameSettings.SCREEN_HEIGHT:
+                p['y'] = random.randint(-40, -10)
+                p['x'] = random.randint(0, GameSettings.SCREEN_WIDTH)
+            pg.draw.circle(screen, (220, 220, 255), (int(p['x']), int(p['y'])), 6)
+
+    def start_flower_effect(self):
+        self._falling_flower = True
+        self._falling_snow = False
+        self._flower_particles = None
+
+    def start_snow_effect(self):
+        self._falling_snow = True
+        self._falling_flower = False
+        self._snow_particles = None
+
+    # 新增花/雪效果 flag
+    _falling_flower: bool = False
+    _falling_snow: bool = False
+
+    def start_flower_effect(self):
+        self._falling_flower = True
+        self._falling_snow = False
+
+    def start_snow_effect(self):
+        self._falling_snow = True
+        self._falling_flower = False
+
+    def _replenish_npc_items(self):
+        if not self.current_shop_npc:
+            return
+        items = self.current_shop_npc.inventory._items_data
+        for it in items:
+            if it['count'] <= 0:
+                it['count'] = 10
 
     game_manager: GameManager
     online_manager: OnlineManager | None
@@ -43,6 +120,7 @@ class GameScene(Scene):
     def __init__(self):
         super().__init__()
         self._dt = 0.0  # Initialize dt
+        self._zoom_out = 0.7  # 控制世界縮放比例
         # navigation overlay 專用按鈕
         self.to_gym_button = Button(
             "UI/UI_Flat_IconArrow01b.png",
@@ -68,6 +146,37 @@ class GameScene(Scene):
             Logger.error("Failed to load game manager")
             exit(1)
         self.game_manager = manager
+
+        # === Gym 門口左側按鈕設定 ===
+        self.gym_door_button_pos = None
+        self.gym_door_button_img_default = None
+        self.gym_door_button_img_hover = None
+        self.gym_door_overlay_active = False  # 是否套用整個 gym 的透明黑色遮罩
+        self._gym_button_was_pressed = False  # 記錄上一幀滑鼠左鍵狀態
+
+        try:
+            gym_map = self.game_manager.maps.get("gym.tmx")
+        except Exception:
+            gym_map = None
+
+        if gym_map and getattr(gym_map, "teleporters", None):
+            gym_tps = [tp for tp in gym_map.teleporters if tp.destination == "map.tmx"]
+            if gym_tps:
+                # 找到最左邊的門口傳送點，按鈕畫在它左邊一格
+                left_tp = min(gym_tps, key=lambda tp: tp.pos.x)
+                tile_size = GameSettings.TILE_SIZE
+                from src.utils import Position as _Pos
+                self.gym_door_button_pos = _Pos(left_tp.pos.x - tile_size, left_tp.pos.y)
+
+                try:
+                    base_img = pg.image.load(os.path.join(ASSETS_DIR, "UI", "button_play.png")).convert_alpha()
+                    hover_img = pg.image.load(os.path.join(ASSETS_DIR, "UI", "button_play_hover.png")).convert_alpha()
+                    # 調小一點：按鈕大小約一個 tile
+                    size = (tile_size, tile_size)
+                    self.gym_door_button_img_default = pg.transform.smoothscale(base_img, size)
+                    self.gym_door_button_img_hover = pg.transform.smoothscale(hover_img, size)
+                except Exception as e:
+                    Logger.warning(f"Failed to load gym door button images: {e}")
 
         
         # Online Manager
@@ -135,14 +244,16 @@ class GameScene(Scene):
             50, 50,
             lambda: self._open_backpack_overlay()
         )
+        # 右上角一排按鈕（由右到左：setting, backpack, back_to_menu, shop, navigation）
         # === Shop Button（右上角） ===
         self.shop_button = Button(
             "UI/button_shop.png",          # 普通圖
             "UI/button_shop_hover.png",    # hover 圖
-            GameSettings.SCREEN_WIDTH - 240, 20, # X（比 backpack 再左一點）
+            GameSettings.SCREEN_WIDTH - 240, 20, # 比 back_to_menu 再左一點
             50,50,
             self._open_shop_overlay
         )
+             
         self.show_shop_button = False
         self.current_shop_npc = None
 
@@ -318,9 +429,11 @@ class GameScene(Scene):
 
     def _buy_item(self):
         Logger.info("BUY clicked!")
+        self._replenish_npc_items()
 
     def _sell_item(self):
         Logger.info("SELL clicked!")
+        self._replenish_npc_items()
 
         
     def toggle_mute(self, is_checked):
@@ -419,7 +532,7 @@ class GameScene(Scene):
             )
         # items
         for i, item in enumerate(bag._items_data):
-            btn_x = GameSettings.SCREEN_WIDTH // 2 + 80 + 190  # 右邊再往右一些
+            btn_x = GameSettings.SCREEN_WIDTH // 2 + 80 + 220  # 右邊再往右 40 像素
             btn_y = GameSettings.SCREEN_HEIGHT // 2 - 100 + i * 40
             def make_on_click(item=item):
                 return lambda: self._shop_item_action(item)
@@ -485,6 +598,13 @@ class GameScene(Scene):
         if self.navigation_overlay_active:
             self.navigation_close_button.update(dt)
 
+        # Debug: 印出滑鼠座標與按鈕 hitbox
+        from src.core.services import input_manager
+        from src.utils.logger import create_logger
+        logger = create_logger()
+        logger.debug(f"mouse_pos={input_manager.mouse_pos}, back_to_menu_button.hitbox={self.back_to_menu_button.hitbox}")
+        self.back_to_menu_button.update(dt)
+
         # Update player and other data(dt)
         if self.game_manager.player:
             self.game_manager.player.update(dt)
@@ -521,9 +641,7 @@ class GameScene(Scene):
         #         self.game_manager.current_map.path_name
         #     )
 
-
-
-
+        
         for enemy in self.game_manager.current_enemy_trainers:
             enemy.update(dt)
         for npc in self.game_manager.current_npcs:
@@ -574,7 +692,7 @@ class GameScene(Scene):
 
 
     @override
-    def draw(self, screen: pg.Surface):  
+    def draw(self, screen: pg.Surface):
         font = pg.font.SysFont(None, 24)  # 在這裡定義 font     
         if self.game_manager.player:
             '''
@@ -588,7 +706,7 @@ class GameScene(Scene):
       
             player = self.game_manager.player
             # zoom_out < 1.0 => see more world (wider view). 調整到 0.4~0.7 試試
-            zoom_out = 0.7
+            zoom_out = self._zoom_out
             # 建立一個較大的場景 surface（world-space），把世界畫上去再縮小到螢幕
             scene_w = int(GameSettings.SCREEN_WIDTH / zoom_out)
             scene_h = int(GameSettings.SCREEN_HEIGHT / zoom_out)
@@ -646,10 +764,35 @@ class GameScene(Scene):
             for enemy in self.game_manager.current_enemy_trainers:
                 enemy.draw(scene_surf, camera)
 
+            # 在 gym 地圖門口左側畫一個按鈕
+            try:
+                self._draw_gym_door_button(scene_surf, camera, zoom_out)
+            except Exception:
+                pass
+
             # 縮放回實際螢幕（玩家會在畫面中心，視野變寬）
             scaled = pg.transform.smoothscale(scene_surf, (GameSettings.SCREEN_WIDTH, GameSettings.SCREEN_HEIGHT))
             screen.blit(scaled, (0, 0))
 
+            # --- 花/雪效果 ---
+            if self._falling_flower:
+                self._draw_flower_effect(screen)
+            if self._falling_snow:
+                self._draw_snow_effect(screen)
+                def _draw_flower_effect(self, screen: pg.Surface):
+                    # 這裡簡單畫 30 個隨機飄落的花瓣
+                    import random
+                    for i in range(30):
+                        x = random.randint(0, GameSettings.SCREEN_WIDTH)
+                        y = random.randint(0, GameSettings.SCREEN_HEIGHT)
+                        pg.draw.ellipse(screen, (255, 192, 203), (x, y, 16, 8))  # 粉紅色花瓣
+
+                def _draw_snow_effect(self, screen: pg.Surface):
+                    import random
+                    for i in range(30):
+                        x = random.randint(0, GameSettings.SCREEN_WIDTH)
+                        y = random.randint(0, GameSettings.SCREEN_HEIGHT)
+                        pg.draw.circle(screen, (220, 220, 255), (x, y), 6)  # 淡藍色雪花
             # Draw chat overlay on top of world (if present)
             if getattr(self, '_chat_overlay', None):
                 try:
@@ -817,6 +960,13 @@ class GameScene(Scene):
 
         if self.show_shop_button:
             self.shop_button.draw(screen)
+        
+        # DEBUG: draw hitbox outline so we can see if mouse overlaps or if it's covered
+        if GameSettings.DEBUG:
+            try:
+                pg.draw.rect(screen, (255, 0, 0), self.back_to_menu_button.hitbox, 2)
+            except Exception:
+                pass
         if self.shop_overlay_active:
             # 半透明黑色背景
             mask = pg.Surface((GameSettings.SCREEN_WIDTH, GameSettings.SCREEN_HEIGHT), pg.SRCALPHA)
@@ -951,6 +1101,13 @@ class GameScene(Scene):
             self.navigation_close_button.y = overlay_y - 10
             self.navigation_close_button.draw(screen)
 
+        # Gym 門口按鈕觸發的整場透明黑色遮罩
+        if getattr(self, "gym_door_overlay_active", False) and self.game_manager.current_map_key == "gym.tmx":
+            mask = pg.Surface((GameSettings.SCREEN_WIDTH, GameSettings.SCREEN_HEIGHT), pg.SRCALPHA)
+            # 半透明黑色
+            mask.fill((0, 0, 0, 180))
+            screen.blit(mask, (0, 0))
+
     def _on_navigation_target(self, map_name):
         Logger.info(f"導航到 {map_name}")
         self.navigation_target = map_name
@@ -997,36 +1154,84 @@ class GameScene(Scene):
             Logger.error(f"找不到 {map_name} 的目標點")
 
     def _bfs_find_path(self, start_pos, end_pos):
-        # BFS 尋路，回傳格子座標路徑
+        """BFS 尋路，回傳一串世界座標 (Position) 的路徑。"""
         from collections import deque
+
         tile_size = GameSettings.TILE_SIZE
         map_obj = self.game_manager.current_map
         start = (int(start_pos.x // tile_size), int(start_pos.y // tile_size))
         end = (int(end_pos.x // tile_size), int(end_pos.y // tile_size))
+
         queue = deque([start])
         visited = {start: None}
-        dirs = [(-1,0),(1,0),(0,-1),(0,1)]
+        dirs = [(-1, 0), (1, 0), (0, -1), (0, 1)]
+
         while queue:
             cur = queue.popleft()
             if cur == end:
                 break
-            for dx,dy in dirs:
-                nx, ny = cur[0]+dx, cur[1]+dy
-                if (nx,ny) in visited:
+            for dx, dy in dirs:
+                nx, ny = cur[0] + dx, cur[1] + dy
+                if (nx, ny) in visited:
                     continue
-                rect = pg.Rect(nx*tile_size, ny*tile_size, tile_size, tile_size)
+                rect = pg.Rect(nx * tile_size, ny * tile_size, tile_size, tile_size)
                 if not map_obj.check_collision(rect):
-                    visited[(nx,ny)] = cur
-                    queue.append((nx,ny))
-        # 回溯路徑
-        path = []
+                    visited[(nx, ny)] = cur
+                    queue.append((nx, ny))
+
+        # 無路徑
+        if end not in visited:
+            return []
+
+        # 回溯路徑（從終點一路回到起點）
+        path_tiles: list[tuple[int, int]] = []
         cur = end
-        while cur in visited and cur != start:
-            path.append(cur)
+        while cur is not None:
+            path_tiles.append(cur)
             cur = visited[cur]
-        path.reverse()
-        # 轉回 pixel 座標
-        return [Position(x*tile_size, y*tile_size) for x,y in path]
+        path_tiles.reverse()
+
+        return [Position(x * tile_size, y * tile_size) for x, y in path_tiles]
+
+    def _draw_gym_door_button(self, scene_surf: pg.Surface, camera: PositionCamera, zoom_out: float) -> None:
+        """在 gym 地圖門口左側畫一個有 hover + 點擊效果的按鈕。"""
+        # 只在 gym.tmx 地圖才顯示
+        if getattr(self.game_manager, "current_map_key", None) != "gym.tmx":
+            return
+
+        if not getattr(self, "gym_door_button_pos", None):
+            return
+        if self.gym_door_button_img_default is None or self.gym_door_button_img_hover is None:
+            return
+
+        # 世界座標轉成 scene_surf 上的位置
+        bx, by = camera.transform_position(self.gym_door_button_pos)
+
+        img = self.gym_door_button_img_default
+        w, h = img.get_size()
+
+        # 把滑鼠畫面座標反推回 scene_surf 座標
+        mx, my = pg.mouse.get_pos()
+        if zoom_out > 0:
+            mx_scene = int(mx / zoom_out)
+            my_scene = int(my / zoom_out)
+        else:
+            mx_scene, my_scene = mx, my
+
+        rect_scene = pg.Rect(bx, by, w, h)
+
+        mouse_over = rect_scene.collidepoint(mx_scene, my_scene)
+        mouse_pressed = pg.mouse.get_pressed()[0]
+
+        if mouse_over:
+            img = self.gym_door_button_img_hover
+            # 偵測「按下後放開」的一次點擊，切換遮罩開關
+            if not mouse_pressed and self._gym_button_was_pressed:
+                self.gym_door_overlay_active = not self.gym_door_overlay_active
+
+        self._gym_button_was_pressed = mouse_pressed
+
+        scene_surf.blit(img, (bx, by))
 
 
     @override

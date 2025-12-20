@@ -2,7 +2,10 @@ from __future__ import annotations
 import pygame as pg
 from src.utils.definition import Direction
 from .entity import Entity
-from src.core.services import input_manager
+try:
+    from src.core.services import input_manager
+except ImportError:
+    from src.core.managers import input_manager
 from src.utils import Position, PositionCamera, GameSettings, Logger
 from src.core import GameManager
 import math
@@ -11,7 +14,7 @@ from src.core.services import scene_manager   ##新增為碰草地
 
 
 class Player(Entity):
-    speed: float = 4.0* GameSettings.TILE_SIZE
+    speed: float = 4.0 * GameSettings.TILE_SIZE
     game_manager: GameManager
 
     def __init__(self, x: float, y: float, game_manager: GameManager) -> None:
@@ -50,23 +53,29 @@ class Player(Entity):
         
         self.position = ...
         '''
+        # 檢查是否按住 Ctrl 鍵
+        ctrl_down = input_manager.key_down(pg.K_LCTRL) or input_manager.key_down(pg.K_RCTRL)
+        move_speed = self.speed * (2.0 if ctrl_down else 1.0)
+        if ctrl_down:
+            Logger.debug(f"[Ctrl] Move speed: {move_speed}")
+
         if input_manager.key_down(pg.K_LEFT) or input_manager.key_down(pg.K_a):
-            dis.x -= self.speed * dt
+            dis.x -= move_speed * dt
             new_direction = Direction.LEFT
             moving = True
-        
+
         if input_manager.key_down(pg.K_RIGHT) or input_manager.key_down(pg.K_d):
-            dis.x += self.speed * dt
+            dis.x += move_speed * dt
             new_direction = Direction.RIGHT
             moving = True
 
         if input_manager.key_down(pg.K_UP) or input_manager.key_down(pg.K_w):
-            dis.y -= self.speed * dt
+            dis.y -= move_speed * dt
             new_direction = Direction.UP
             moving = True
 
         if input_manager.key_down(pg.K_DOWN) or input_manager.key_down(pg.K_s):
-            dis.y += self.speed * dt
+            dis.y += move_speed * dt
             new_direction = Direction.DOWN
             moving = True
         self.direction = new_direction #真的「更新方向」
@@ -86,8 +95,8 @@ class Player(Entity):
         # 如果同時按上下左右，需要做歸一化，避免斜角速度變快
         length = math.hypot(dis.x, dis.y)
         if length != 0:
-            dis.x = dis.x / length * self.speed * dt
-            dis.y = dis.y / length * self.speed * dt
+            dis.x = dis.x / length * move_speed * dt
+            dis.y = dis.y / length * move_speed * dt
 
 
         #（四)

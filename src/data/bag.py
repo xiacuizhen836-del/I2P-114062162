@@ -100,12 +100,15 @@ class Bag:
                 return
         self._items_data.append(item)
 
-    def remove_item(self, name: str, count: int = 1):
+    def remove_item(self, name: str, count: int = 1, auto_restock: bool = False):
         for it in self._items_data:
             if it["name"] == name:
                 it["count"] -= count
                 if it["count"] <= 0:
-                    self._items_data.remove(it)
+                    if auto_restock:
+                        it["count"] = 20  # 自動補 20
+                    else:
+                        self._items_data.remove(it)  # 直接刪除
                 return
 
     def remove_monster(self, name: str, level: int, count: int = 1):
@@ -128,20 +131,25 @@ class Bag:
         return None
 
     # 玩家買 NPC 道具
+    # 玩家買 NPC 道具（和 monster 買賣一致，合併/新增，賣時減少/移除）
     def buy_item(player_bag: "Bag", npc_bag: "Bag", item_name: str, count: int = 1):
         item = npc_bag.get_item(item_name)
         if not item:
             return
+        # 合併/新增
         player_bag.add_item(item["name"], count, item["sprite_path"])
-        npc_bag.remove_item(item_name, count)
+        # npc 減少/自動補貨
+        npc_bag.remove_item(item_name, count, auto_restock=True)
 
-    # 玩家賣道具給 NPC
+    # 玩家賣道具給 NPC（和 monster 買賣一致，合併/新增，賣時減少/移除）
     def sell_item(player_bag: "Bag", npc_bag: "Bag", item_name: str, count: int = 1):
         item = player_bag.get_item(item_name)
         if not item:
             return
+        # 合併/新增
         npc_bag.add_item(item["name"], count, item["sprite_path"])
-        player_bag.remove_item(item_name, count)
+        # backpack 減少/直接刪除
+        player_bag.remove_item(item_name, count, auto_restock=False)
 
 
 
