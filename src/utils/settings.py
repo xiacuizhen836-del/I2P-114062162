@@ -17,4 +17,4 @@ class Settings:
     IS_ONLINE: bool = True
     ONLINE_SERVER_URL: str = "http://localhost:8989"
     
-GameSettings = Settings()
+GameSettings = Settings()   #######
